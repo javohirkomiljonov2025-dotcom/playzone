@@ -4,6 +4,9 @@
 window.SITE_CONFIG = {
   siteName: "PlayZone",
 
+  // Telegram bot username (without @). The "Play on Telegram" box links to it.
+  telegramBot: "Daily_GamesBot",
+
   ads: {
     // Which ad network to use:
     //   "demo"    — grey placeholders show where ads will appear (for testing)

@@ -214,9 +214,11 @@ addEventListener("pageshow", () => { renderWallet(); renderDaily(); });
 const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
 if (TG) { TG.ready(); TG.expand(); document.body.classList.add("in-tg"); }
 
-// Telegram bot link (filled in by the server from BOT_USERNAME)
-fetch("api/info").then(r => r.json()).then(i => {
-  if (i.bot) document.getElementById("tg-link").href = "https://t.me/" + i.bot;
+// Telegram bot link: from config.js, or from the server (BOT_USERNAME) when there is one
+const setBot = bot => { document.getElementById("tg-link").href = "https://t.me/" + bot + "?startapp"; };
+if (cfg.telegramBot) setBot(cfg.telegramBot);
+else fetch("api/info").then(r => r.json()).then(i => {
+  if (i.bot) setBot(i.bot);
   else document.getElementById("tg-promo").style.display = "none";
 }).catch(() => document.getElementById("tg-promo").style.display = "none");
 
