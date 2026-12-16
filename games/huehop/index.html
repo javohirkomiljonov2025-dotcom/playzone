@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hue Hop</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0;touch-action:none}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🌈 <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// The ball hops from tile to tile by itself. Tap to change its colour to the next one in the
+// ring. It must land on a tile of its own colour, otherwise it shatters.
+const c = document.getElementById("c"), x = c.getContext("2d");
+const COLS = ["#ff4d6d", "#ffd166", "#4cc9f0", "#06d6a0"];
+let W, H, D, BY, HOP, tiles, bx, ci, speed, score, alive = false, last = 0, parts = [], rings = [], squish = {}, shards = [], combo = 0, pulse = 0;
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  D = Math.min(W * .28, 150); BY = H * .68; HOP = Math.min(H * .24, 200);
+}
+
+const nCols = () => score < 25 ? 3 : 4;
+
+function addTile() {
+  const prev = tiles[tiles.length - 1].c;
+  // a tile is either the same colour or the next one in the ring, so one tap is always enough
+  const change = tiles.length > 3 && Math.random() < Math.min(.35 + score / 120, .65);
+  tiles.push({ c: change ? (prev + 1) % nCols() : prev });
+}
+
+function start() {
+  tiles = [{ c: 0 }]; for (let i = 0; i < 30; i++) addTile();
+  bx = 0; ci = 0; speed = 250; score = 0; combo = 0; parts = []; rings = []; shards = []; alive = true;
+  sc.textContent = 0; bs.textContent = GB.best();
+}
+
+function tap() {
+  if (!alive) return;
+  ci = (ci + 1) % nCols(); pulse = 1;
+  GB.sfx("swap"); GB.vibrate(5);
+}
+
+function land(i) {
+  const t = tiles[i];
+  if (t.c % nCols() !== ci) {
+    alive = false; GB.sfx("crash"); GB.vibrate(80);
+    for (let k = 0; k < 22; k++) { const a = Math.random() * 7, s = 2 + Math.random() * 6; shards.push({ x: W * .3, y: BY - 14, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 3, a: 1, col: COLS[ci] }); }
+    setTimeout(() => GB.gameOver(score, { restart: start, revive }), 700);
+    return;
+  }
+  score++; sc.textContent = score; squish[i] = 1;
+  // the 4th colour arrives: rebuild the tiles ahead so every change is still a single tap
+  if (score === 25) { tiles.length = i + 1; while (tiles.length < i + 25) addTile(); }
+  speed = Math.min(250 + score * 5, 640);
+  combo = tiles[i - 1] && tiles[i - 1].c !== t.c ? combo + 1 : combo;
+  rings.push({ x: i * D, r: 10, a: 1, col: COLS[ci] });
+  GB.sfx(score % 10 === 0 ? "good" : "pop"); GB.vibrate(6);
+  if (score % 10 === 0) parts.push({ x: W * .3, y: BY - HOP - 30, a: 1.2, txt: score + "!" });
+}
+
+// Continue after a rewarded ad: the ball takes the colour of the tile it missed
+function revive() { const i = Math.round(bx / D); ci = tiles[i].c % nCols(); shards = []; alive = true; }
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .033); last = now;
+  // background: dark neon grid
+  x.fillStyle = "#0d0b1e"; x.fillRect(0, 0, W, H);
+  if (!tiles) return;
+  const camX = bx - W * .3;
+  x.strokeStyle = "rgba(120,90,255,.12)"; x.lineWidth = 1;
+  for (let gx = -((camX * .5) % 40); gx < W; gx += 40) { x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+  for (let gy = 0; gy < H; gy += 40) { x.beginPath(); x.moveTo(0, gy); x.lineTo(W, gy); x.stroke(); }
+
+  if (alive) {
+    const before = Math.floor(bx / D);
+    bx += speed * dt;
+    const after = Math.floor(bx / D);
+    if (after > before) land(after);
+    while (tiles.length < after + 25) addTile();
+  }
+
+  // tiles
+  const first = Math.max(0, Math.floor(camX / D) - 1);
+  for (let i = first; i < first + Math.ceil(W / D) + 3; i++) {
+    const t = tiles[i]; if (!t) break;
+    const tx = i * D - camX, tw = D * .62, s = squish[i] || 0;
+    const col = COLS[t.c % nCols()];
+    x.shadowColor = col; x.shadowBlur = 16;
+    x.fillStyle = col; x.beginPath();
+    x.roundRect ? x.roundRect(tx - tw / 2, BY + s * 6, tw, 16 - s * 4, 8) : x.rect(tx - tw / 2, BY + s * 6, tw, 16 - s * 4);
+    x.fill(); x.shadowBlur = 0;
+    if (s) squish[i] = Math.max(0, s - dt * 5);
+  }
+
+  rings = rings.filter(r => {
+    r.r += 120 * dt; r.a -= dt * 1.8;
+    x.globalAlpha = Math.max(r.a, 0); x.strokeStyle = r.col; x.lineWidth = 3;
+    x.beginPath(); x.ellipse(r.x - camX, BY + 8, r.r * 1.6, r.r * .4, 0, 0, 7); x.stroke(); x.globalAlpha = 1;
+    return r.a > 0;
+  });
+
+  // ball
+  if (alive) {
+    const ph = (bx % D) / D, by = BY - 14 - 4 * ph * (1 - ph) * HOP;
+    const sq = ph < .08 || ph > .92 ? .8 : 1;
+    x.shadowColor = COLS[ci]; x.shadowBlur = 24 + pulse * 20;
+    x.fillStyle = COLS[ci];
+    x.beginPath(); x.ellipse(W * .3, by, 14 / sq * (1 + pulse * .25), 14 * sq * (1 + pulse * .25), 0, 0, 7); x.fill();
+    x.shadowBlur = 0;
+    x.fillStyle = "rgba(255,255,255,.7)"; x.beginPath(); x.arc(W * .3 - 4, by - 5, 4, 0, 7); x.fill();
+    pulse = Math.max(0, pulse - dt * 6);
+  }
+  shards = shards.filter(s => {
+    s.x += s.vx; s.y += s.vy; s.vy += .3; s.a -= .015;
+    x.globalAlpha = Math.max(s.a, 0); x.fillStyle = s.col; x.fillRect(s.x - 3, s.y - 3, 6, 6); x.globalAlpha = 1;
+    return s.a > 0;
+  });
+
+  // colour ring indicator: which colour comes after a tap
+  const n = nCols(), cx = W / 2, cy = H - 60;
+  for (let k = 0; k < n; k++) {
+    x.fillStyle = COLS[k]; x.globalAlpha = k === ci ? 1 : .35;
+    x.beginPath(); x.arc(cx + (k - (n - 1) / 2) * 34, cy, k === ci ? 12 : 9, 0, 7); x.fill();
+  }
+  x.globalAlpha = 1;
+  parts = parts.filter(p => {
+    p.y -= .8; p.a -= .015; x.globalAlpha = Math.max(Math.min(p.a, 1), 0);
+    x.fillStyle = "#fff"; x.font = "900 30px system-ui"; x.textAlign = "center"; x.fillText(p.txt, p.x, p.y);
+    x.globalAlpha = 1; return p.a > 0;
+  });
+  if (score === 25 && alive) { x.fillStyle = "#06d6a0"; x.font = "bold 18px system-ui"; x.textAlign = "center"; x.fillText("New colour unlocked!", W / 2, H * .25); }
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) tap(); });
+addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); tap(); } });
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize(); start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "huehop", title: "🌈 Hue Hop", hint: "The ball hops by itself. Tap to switch its colour so it lands on a tile of the same colour. It gets faster!", play: start });
+});
+</script>
+</body>
+</html>

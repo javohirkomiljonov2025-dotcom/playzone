@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hook Swing</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0;touch-action:none}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🪝 <span id="sc">0</span> m</span><span>💎 <span id="gm">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Hold to shoot a grappling hook at the nearest ring and swing. Release to fly.
+// Don't fall into the sea. Score = metres travelled + 5 per gem.
+const c = document.getElementById("c"), x = c.getContext("2d");
+let W, H, p, prev, hook, anchors, gems, nextX, camX, startX, bonus, nGems, alive = false, holding = false, last = 0, acc = 0, parts = [], trail = [], splash = 0, hills = [];
+const STEP = 1 / 60, GR = .42, PR = 13;
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+const SEA = () => H - Math.max(70, H * .1);
+
+function addAnchor() {
+  const dist = (p ? p.x : 0) - (startX || 0);
+  const gap = 170 + Math.random() * 90 + Math.min(dist / 60, 90);
+  nextX += gap;
+  const ay = H * (.1 + Math.random() * .3);
+  anchors.push({ x: nextX, y: ay });
+  if (Math.random() < .6) gems.push({ x: nextX - gap / 2, y: ay + 120 + Math.random() * 90, got: false });
+}
+
+function start() {
+  anchors = []; gems = []; parts = []; trail = [];
+  startX = W * .25; nextX = startX + 60; camX = 0; bonus = 0; nGems = 0; hook = null; splash = 0;
+  for (let i = 0; i < 8; i++) addAnchor();
+  p = { x: startX, y: H * .4 }; prev = { x: p.x - 6, y: p.y + 5 };
+  sc.textContent = 0; gm.textContent = 0; alive = true;
+}
+
+function grab() {
+  if (!alive || hook) return;
+  let best = null, bd = 1e9;
+  for (const a of anchors) {
+    if (a.x < p.x - 30 || a.x > p.x + 460 || a.y > p.y + 30) continue;
+    const d = Math.hypot(a.x - p.x, a.y - p.y);
+    if (d < bd) { bd = d; best = a; }
+  }
+  if (!best) return;
+  hook = { a: best, L: Math.max(bd, 60) };
+  GB.sfx("swap"); GB.vibrate(8);
+}
+function letGo() {
+  if (!hook) return;
+  hook = null; GB.sfx("whoosh");
+  // a little boost on release keeps good swings flowing
+  const vx = p.x - prev.x, vy = p.y - prev.y;
+  if (vx > 0) { prev.x = p.x - vx * 1.12; prev.y = p.y - vy * 1.12; }
+}
+
+function step() {
+  let vx = (p.x - prev.x) * .9995, vy = (p.y - prev.y) * .9995;
+  const sp = Math.hypot(vx, vy); if (sp > 24) { vx *= 24 / sp; vy *= 24 / sp; }
+  prev.x = p.x; prev.y = p.y;
+  p.x += vx; p.y += vy + GR;
+  if (hook) {
+    const dx = p.x - hook.a.x, dy = p.y - hook.a.y, d = Math.hypot(dx, dy);
+    if (d > hook.L) { p.x = hook.a.x + dx / d * hook.L; p.y = hook.a.y + dy / d * hook.L; }
+    // reel in a touch so swings gain height
+    if (hook.L > 70) hook.L -= .3;
+  }
+  if (p.y < PR) { p.y = PR; prev.y = p.y + Math.abs(p.y - prev.y) * .3; }
+}
+
+function score() { return Math.max(0, Math.floor((p.x - startX) / 30)) + bonus; }
+
+function die() {
+  alive = false; hook = null; splash = 1; GB.sfx("hit"); GB.vibrate(60);
+  for (let i = 0; i < 24; i++) parts.push({ x: p.x, y: SEA(), vx: (Math.random() - .5) * 6, vy: -Math.random() * 9 - 2, a: 1, col: "#bdeeff" });
+  setTimeout(() => GB.gameOver(score(), { restart: start, revive }), 700);
+}
+
+// Continue after a rewarded ad: drop back in just behind the next ring, moving forward
+function revive() {
+  const a = anchors.find(a => a.x > p.x) || anchors[anchors.length - 1];
+  p = { x: a.x - 120, y: a.y + 40 }; prev = { x: p.x - 7, y: p.y + 4 }; hook = null; trail = []; alive = true;
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+  if (!anchors) return;
+  if (alive) {
+    acc += dt;
+    while (acc >= STEP) {
+      acc -= STEP; step();
+      if (p.y > SEA() - 4) { die(); break; }
+    }
+    while (nextX < p.x + W * 1.5) addAnchor();
+    anchors = anchors.filter(a => a.x > camX - 200);
+    gems.forEach(g => {
+      if (!g.got && Math.hypot(g.x - p.x, g.y - p.y) < PR + 16) {
+        g.got = true; bonus += 5; nGems++; gm.textContent = nGems; GB.sfx("coin"); GB.vibrate(10);
+        parts.push({ x: g.x, y: g.y, vx: 0, vy: -1, a: 1, txt: "+5" });
+      }
+    });
+    trail.push({ x: p.x, y: p.y }); if (trail.length > 16) trail.shift();
+    sc.textContent = Math.max(0, Math.floor((p.x - startX) / 30));
+  }
+  camX += (p.x - W * .32 - camX) * .12;
+
+  // sky
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#ff9a8b"); g.addColorStop(.5, "#ff6a88"); g.addColorStop(1, "#6a3093");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.fillStyle = "rgba(255,240,200,.85)"; x.beginPath(); x.arc(W * .75, H * .28, Math.min(W, H) * .1, 0, 7); x.fill();
+  // far islands (parallax)
+  x.fillStyle = "rgba(60,20,90,.45)";
+  for (let i = -1; i < 6; i++) {
+    const ix = i * 260 - (camX * .3) % 260;
+    x.beginPath(); x.moveTo(ix, SEA()); x.quadraticCurveTo(ix + 70, SEA() - 110 - (i & 1) * 50, ix + 150, SEA()); x.fill();
+  }
+
+  x.save(); x.translate(-camX, 0);
+  // gems
+  gems.forEach(g => {
+    if (g.got || g.x < camX - 40 || g.x > camX + W + 40) return;
+    const by = g.y + Math.sin(now / 300 + g.x) * 5;
+    x.fillStyle = "#7df9ff"; x.strokeStyle = "#fff"; x.lineWidth = 2;
+    x.beginPath(); x.moveTo(g.x, by - 13); x.lineTo(g.x + 10, by); x.lineTo(g.x, by + 13); x.lineTo(g.x - 10, by); x.closePath(); x.fill(); x.stroke();
+  });
+  // anchors
+  anchors.forEach(a => {
+    if (a.x < camX - 40 || a.x > camX + W + 40) return;
+    const near = alive && !hook && a.x > p.x - 30 && a.x < p.x + 460 && a.y < p.y + 30;
+    x.strokeStyle = hook && hook.a === a ? "#ffd166" : near ? "#fff" : "rgba(255,255,255,.55)";
+    x.lineWidth = 5; x.beginPath(); x.arc(a.x, a.y, 12, 0, 7); x.stroke();
+    x.fillStyle = "rgba(255,255,255,.15)"; x.beginPath(); x.arc(a.x, a.y, 20, 0, 7); x.fill();
+  });
+  // rope
+  if (hook) {
+    x.strokeStyle = "#3d2b1f"; x.lineWidth = 3; x.beginPath(); x.moveTo(hook.a.x, hook.a.y); x.lineTo(p.x, p.y); x.stroke();
+  }
+  // trail + player
+  trail.forEach((t, i) => { x.globalAlpha = i / trail.length * .4; x.fillStyle = "#fff"; x.beginPath(); x.arc(t.x, t.y, PR * i / trail.length, 0, 7); x.fill(); });
+  x.globalAlpha = 1;
+  if (alive || splash > .6) {
+    const ang = Math.atan2(p.y - prev.y, p.x - prev.x);
+    x.save(); x.translate(p.x, p.y); x.rotate(ang);
+    x.fillStyle = "#ffd166"; x.beginPath(); x.arc(0, 0, PR, 0, 7); x.fill();
+    x.fillStyle = "#3a0ca3"; x.fillRect(-PR, -5, PR * 2, 8);
+    x.fillStyle = "#7df9ff"; x.beginPath(); x.arc(5, -1, 4, 0, 7); x.fill();
+    x.fillStyle = "#ef476f"; x.beginPath(); x.moveTo(-PR + 2, -4); x.lineTo(-PR - 12, -10 + Math.sin(now / 60) * 3); x.lineTo(-PR - 10, 2); x.fill();
+    x.restore();
+  }
+  parts = parts.filter(q => {
+    q.x += q.vx; q.y += q.vy; q.a -= .02;
+    x.globalAlpha = Math.max(q.a, 0);
+    if (q.txt) { x.fillStyle = "#fff"; x.font = "900 22px system-ui"; x.textAlign = "center"; x.fillText(q.txt, q.x, q.y - 18); }
+    else { q.vy += .35; x.fillStyle = q.col; x.beginPath(); x.arc(q.x, q.y, 3, 0, 7); x.fill(); }
+    x.globalAlpha = 1; return q.a > 0;
+  });
+  x.restore();
+  splash = Math.max(0, splash - dt);
+
+  // sea
+  const sy = SEA();
+  x.fillStyle = "#2d1b69";
+  x.beginPath(); x.moveTo(0, H);
+  for (let i = 0; i <= W; i += 10) x.lineTo(i, sy + Math.sin((i + camX) * .03 + now / 400) * 5);
+  x.lineTo(W, H); x.fill();
+  x.fillStyle = "rgba(125,249,255,.25)"; x.fillRect(0, sy + 12, W, 3);
+
+  if (alive && p.x - startX < 40 && !hook) {
+    x.fillStyle = "#fff"; x.font = "bold 18px system-ui"; x.textAlign = "center";
+    x.fillText("Hold to hook · release to fly", W / 2, H * .62);
+  }
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) { holding = true; grab(); } });
+addEventListener("pointerup", () => { holding = false; letGo(); });
+addEventListener("pointercancel", () => { holding = false; letGo(); });
+addEventListener("keydown", e => { if (e.code === "Space" && !e.repeat) { e.preventDefault(); grab(); } });
+addEventListener("keyup", e => { if (e.code === "Space") letGo(); });
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize(); start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "hookswing", title: "🪝 Hook Swing", hint: "Hold to shoot your hook at the nearest ring and swing. Release at the right moment to fly far. Don't fall into the sea!", play: start });
+});
+</script>
+</body>
+</html>

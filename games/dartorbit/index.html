@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dart Orbit</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0;touch-action:none}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🎯 <span id="sc">0</span></span><span id="st">Stage 1</span></div>
+<canvas id="c"></canvas>
+<script>
+// A little planet spins in space. Tap to throw darts into it.
+// A dart that touches another dart bounces off: game over. Hit the crystals for bonus points.
+const c = document.getElementById("c"), x = c.getContext("2d");
+let W, H, CX, CY, R, DL, stage, score, rot, t, darts, stuck, gems, flying, parts, left, alive = false, clearing = 0, last = 0, shake = 0, flash = 0, stars = [], pattern;
+const GAP = .2;
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  CX = W / 2; CY = H * .36; R = Math.min(W, H) * .14 + 10; DL = R * .85;
+  stars = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: Math.random() * 1.8 + .3, p: Math.random() * 7 }));
+}
+
+const norm = a => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+const adiff = (a, b) => { const d = Math.abs(norm(a) - norm(b)); return Math.min(d, Math.PI * 2 - d); };
+
+function start() { stage = 1; score = 0; sc.textContent = 0; setupStage(); alive = true; }
+
+function setupStage() {
+  st.textContent = stage % 5 === 0 ? "👾 Boss " + stage : "Stage " + stage;
+  rot = Math.random() * 7; t = 0; stuck = []; gems = []; flying = []; parts = parts || []; clearing = 0;
+  left = 6 + Math.min(stage, 6) + (stage % 5 === 0 ? 2 : 0);
+  const boss = stage % 5 === 0;
+  pattern = boss ? 3 : stage < 3 ? 0 : [0, 1, 2][stage % 3];
+  const pre = Math.min(stage - 1, boss ? 5 : 4);
+  for (let i = 0; i < pre; i++) {
+    let a, ok, tries = 0;
+    do { a = Math.random() * 7; ok = stuck.every(s => adiff(s.a, a) > .7); } while (!ok && ++tries < 40);
+    stuck.push({ a, pre: true });
+  }
+  const ng = 1 + (stage > 2 ? 1 : 0);
+  for (let i = 0; i < ng; i++) {
+    let a, ok, tries = 0;
+    do { a = Math.random() * 7; ok = stuck.every(s => adiff(s.a, a) > .5) && gems.every(g => adiff(g.a, a) > .6); } while (!ok && ++tries < 40);
+    gems.push({ a });
+  }
+}
+
+function speed() {
+  const s = Math.min(1.5 + stage * .13, 3.4);
+  if (pattern === 0) return s;
+  if (pattern === 1) return s * (1 + .7 * Math.sin(t * 1.8));
+  if (pattern === 2) return s * (Math.sin(t * .9) > 0 ? 1 : -1.1);
+  return s * 1.5 * Math.sin(t * 1.2) + .4 * Math.sin(t * 3.7);
+}
+
+function throwDart() {
+  if (!alive || clearing || left <= 0 || flying.length >= 2) return;
+  left--; flying.push({ y: H - 110 });
+  GB.sfx("whoosh"); GB.vibrate(5);
+}
+
+function burst(px, py, col, n = 14, sp = 6) {
+  for (let i = 0; i < n; i++) { const a = Math.random() * 7, s = 1 + Math.random() * sp; parts.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 1, col, sz: 3 + Math.random() * 3 }); }
+}
+
+function land(d) {
+  const a = norm(Math.PI / 2 - rot);
+  if (stuck.some(s => adiff(s.a, a) < GAP)) {
+    parts.push({ dart: true, x: CX, y: CY + R + DL / 2, vx: (Math.random() - .5) * 6, vy: 4, r: 0, vr: (Math.random() - .5) * .4, a: 1 });
+    shake = 14; flash = 1; GB.sfx("hit"); GB.vibrate(80);
+    alive = false; flying = [];
+    setTimeout(() => GB.gameOver(score, { restart: start, revive }), 700);
+    return;
+  }
+  stuck.push({ a, hit: 1 });
+  score++; GB.sfx("pop"); GB.vibrate(10); shake = 3;
+  for (let i = gems.length - 1; i >= 0; i--) {
+    if (adiff(gems[i].a, a) < .24) {
+      const wa = gems[i].a + rot;
+      burst(CX + Math.cos(wa) * R, CY + Math.sin(wa) * R, "#7df9ff", 18);
+      parts.push({ x: CX + Math.cos(wa) * R, y: CY + Math.sin(wa) * R, vx: 0, vy: -1.2, a: 1, txt: "+5" });
+      gems.splice(i, 1); score += 5; GB.sfx("coin");
+    }
+  }
+  sc.textContent = score;
+  if (left === 0 && flying.length === 0) stageClear();
+}
+
+function stageClear() {
+  clearing = 1; const bonus = stage % 5 === 0 ? 25 : 5 + stage;
+  score += bonus; sc.textContent = score;
+  burst(CX, CY, planetCol(), 40, 9);
+  parts.push({ x: CX, y: CY, vx: 0, vy: -1, a: 1.4, txt: "Stage clear! +" + bonus });
+  GB.sfx("clear"); GB.vibrate(30);
+  setTimeout(() => { stage++; setupStage(); }, 1100);
+}
+
+// Continue after a rewarded ad: the dart that bounced is given back
+function revive() { left++; flying = []; alive = true; }
+
+function planetCol() { return stage % 5 === 0 ? "#ff4d6d" : `hsl(${(stage * 47) % 360},75%,58%)`; }
+
+function drawDart(px, py, ang, len) {
+  x.save(); x.translate(px, py); x.rotate(ang);
+  x.strokeStyle = "#e9ecef"; x.lineWidth = 4; x.lineCap = "round";
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(len, 0); x.stroke();
+  x.fillStyle = "#adb5bd"; x.beginPath(); x.moveTo(-8, 0); x.lineTo(2, -4); x.lineTo(2, 4); x.fill();
+  x.fillStyle = "#ffd166";
+  x.beginPath(); x.moveTo(len - 16, 0); x.lineTo(len + 2, -9); x.lineTo(len - 2, 0); x.lineTo(len + 2, 9); x.fill();
+  x.restore();
+}
+
+function drawPlanet() {
+  const col = planetCol(), boss = stage % 5 === 0;
+  x.save(); x.translate(CX, CY);
+  const gl = x.createRadialGradient(0, 0, R * .5, 0, 0, R * 1.8);
+  gl.addColorStop(0, col + ""); gl.addColorStop(1, "transparent");
+  x.globalAlpha = .25; x.fillStyle = gl; x.beginPath(); x.arc(0, 0, R * 1.8, 0, 7); x.fill(); x.globalAlpha = 1;
+  x.rotate(rot);
+  const g = x.createRadialGradient(-R * .35, -R * .35, R * .1, 0, 0, R);
+  g.addColorStop(0, "#fff"); g.addColorStop(.25, col); g.addColorStop(1, "#1b1035");
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, 7); x.fill();
+  x.fillStyle = "rgba(0,0,0,.18)";
+  [[.35, .2, .22], [-.4, .3, .14], [.1, -.5, .17], [-.2, -.1, .09]].forEach(([a, b, s]) => { x.beginPath(); x.arc(a * R, b * R, s * R, 0, 7); x.fill(); });
+  if (boss) {
+    x.fillStyle = "#fff"; x.beginPath(); x.arc(-R * .3, -R * .1, R * .16, 0, 7); x.arc(R * .3, -R * .1, R * .16, 0, 7); x.fill();
+    x.fillStyle = "#1b1035"; x.beginPath(); x.arc(-R * .26, -R * .08, R * .08, 0, 7); x.arc(R * .34, -R * .08, R * .08, 0, 7); x.fill();
+    x.strokeStyle = "#1b1035"; x.lineWidth = 4; x.beginPath(); x.arc(0, R * .35, R * .25, .2, Math.PI - .2); x.stroke();
+  }
+  x.restore();
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .85; if (shake < .5) shake = 0; }
+  const bg = x.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#0b0821"); bg.addColorStop(1, "#24124a");
+  x.fillStyle = bg; x.fillRect(-20, -20, W + 40, H + 40);
+  stars.forEach(s => { x.globalAlpha = .4 + .6 * Math.abs(Math.sin(now / 900 + s.p)); x.fillStyle = "#fff"; x.fillRect(s.x, s.y, s.s, s.s); });
+  x.globalAlpha = 1;
+  if (!stuck) { x.restore(); return; }
+
+  if (!clearing) { t += dt; rot += speed() * dt; }
+
+  // flying darts
+  for (let i = flying.length - 1; i >= 0; i--) {
+    const d = flying[i]; d.y -= 2000 * dt;
+    if (d.y <= CY + R) { flying.splice(i, 1); land(d); if (!alive) break; }
+  }
+
+  if (!clearing) {
+    // stuck darts and crystals ride on the planet
+    stuck.forEach(s => { const wa = s.a + rot; drawDart(CX + Math.cos(wa) * R, CY + Math.sin(wa) * R, wa, DL); });
+    gems.forEach(g => {
+      const wa = g.a + rot, gx = CX + Math.cos(wa) * (R + 6), gy = CY + Math.sin(wa) * (R + 6);
+      x.save(); x.translate(gx, gy); x.rotate(wa + Math.PI / 2);
+      x.fillStyle = "#7df9ff"; x.strokeStyle = "#fff"; x.lineWidth = 2;
+      x.beginPath(); x.moveTo(0, -14); x.lineTo(9, -2); x.lineTo(0, 10); x.lineTo(-9, -2); x.closePath(); x.fill(); x.stroke();
+      x.restore();
+    });
+    drawPlanet();
+  }
+  flying.forEach(d => drawDart(CX, d.y, Math.PI / 2, DL));
+  if (alive && !clearing && left > 0 && flying.length === 0) drawDart(CX, H - 110, Math.PI / 2, DL);
+
+  // darts left
+  for (let i = 0; i < left; i++) {
+    x.fillStyle = i === 0 ? "#ffd166" : "rgba(255,255,255,.55)";
+    x.fillRect(22, H - 40 - i * 18, 6, 12);
+  }
+
+  parts = parts.filter(p => {
+    p.x += p.vx; p.y += p.vy;
+    if (p.dart) { p.vy += .5; p.r += p.vr; drawDart(p.x, p.y, Math.PI / 2 + p.r, DL); return p.y < H + 100; }
+    p.a -= .02; x.globalAlpha = Math.max(Math.min(p.a, 1), 0);
+    if (p.txt) { x.fillStyle = "#ffd166"; x.font = "900 26px system-ui"; x.textAlign = "center"; x.fillText(p.txt, p.x, p.y - 30); }
+    else { p.vy += .12; x.fillStyle = p.col; x.fillRect(p.x - p.sz / 2, p.y - p.sz / 2, p.sz, p.sz); }
+    x.globalAlpha = 1; return p.a > 0;
+  });
+  if (flash > 0) { x.fillStyle = `rgba(255,60,90,${flash * .35})`; x.fillRect(-20, -20, W + 40, H + 40); flash -= .04; }
+  x.restore();
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) throwDart(); });
+addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); throwDart(); } });
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize(); parts = []; stage = 1; score = 0; setupStage(); requestAnimationFrame(frame);
+  GB.intro({ id: "dartorbit", title: "🎯 Dart Orbit", hint: "Tap to throw darts into the spinning planet. Don't hit another dart! Crystals give +5, every 5th stage is a boss.", play: start });
+});
+</script>
+</body>
+</html>

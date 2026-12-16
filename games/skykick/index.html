@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sky Kick</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0;touch-action:none}</style>
+</head>
+<body>
+<div id="gb-hud"><span>⚽ <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Keep the ball in the air! Tap the ball to kick it up. Tapping its left side sends it right
+// and the other way round. A dead-centre tap is a "Perfect" worth 2 points. Grab the stars.
+const c = document.getElementById("c"), x = c.getContext("2d");
+let W, H, r, b, score, alive = false, started = false, last = 0, parts = [], stars = [], nextStar = 0, wind = 0, windT = 0, shake = 0, kicks = 0, flash = 0;
+const G = 1900;
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  r = Math.max(26, Math.min(W, H) * .075);
+}
+
+function start() {
+  b = { x: W / 2, y: H * .45, vx: 0, vy: 0, rot: 0, vr: 0 };
+  score = 0; kicks = 0; started = false; alive = true; parts = []; stars = []; nextStar = 3; wind = 0; windT = 0;
+  sc.textContent = 0; bs.textContent = GB.best();
+}
+
+function kick(px, py) {
+  if (!alive) return;
+  const d = Math.hypot(px - b.x, py - b.y);
+  if (d > r * 1.9) return;
+  started = true; kicks++;
+  const off = (b.x - px) / r;                  // -1.9 .. 1.9
+  const perfect = Math.abs(off) < .35 && py > b.y - r * .2;
+  b.vy = -Math.min(1050 + kicks * 4, 1300);
+  b.vx = off * 380 + (Math.random() - .5) * 60;
+  b.vr = -off * 12;
+  const pts = perfect ? 2 : 1; score += pts; sc.textContent = score;
+  GB.sfx(perfect ? "good" : "jump"); GB.vibrate(perfect ? 20 : 10);
+  for (let i = 0; i < 10; i++) { const a = Math.PI / 2 + (Math.random() - .5) * 2, s = 2 + Math.random() * 4; parts.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 1, col: perfect ? "#ffd166" : "#fff" }); }
+  parts.push({ x: b.x, y: b.y - r, vx: 0, vy: -1, a: 1, txt: perfect ? "Perfect! +2" : "+1" });
+  if (perfect) flash = .6;
+}
+
+function die() {
+  alive = false; shake = 10; GB.sfx("over"); GB.vibrate(60);
+  setTimeout(() => GB.gameOver(score, { restart: start, revive }), 500);
+}
+
+// Continue after a rewarded ad: the ball is tossed back up into the middle of the field
+function revive() { b.x = W / 2; b.y = H * .45; b.vx = 0; b.vy = 0; started = false; alive = true; }
+
+function ball() {
+  // ground shadow, smaller the higher the ball is
+  const gy = H - 46, k = Math.max(.25, 1 - (gy - b.y) / H);
+  x.fillStyle = "rgba(0,0,0,.22)"; x.beginPath(); x.ellipse(b.x, gy + 6, r * k, r * .25 * k, 0, 0, 7); x.fill();
+  x.save(); x.translate(b.x, b.y); x.rotate(b.rot);
+  const g = x.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r);
+  g.addColorStop(0, "#fff"); g.addColorStop(1, "#cfd6e0");
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
+  x.save(); x.beginPath(); x.arc(0, 0, r, 0, 7); x.clip();
+  x.fillStyle = "#ff5d8f";
+  const pent = (cx, cy, s) => { x.beginPath(); for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; x.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s); } x.fill(); };
+  pent(0, 0, r * .34);
+  for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5 + Math.PI / 5; pent(Math.cos(a) * r * .95, Math.sin(a) * r * .95, r * .3); }
+  x.restore();
+  x.strokeStyle = "rgba(0,0,0,.25)"; x.lineWidth = 2; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke();
+  x.restore();
+}
+
+function field(now) {
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#1a2a6c"); g.addColorStop(.55, "#3a7bd5"); g.addColorStop(1, "#7fd3ff");
+  x.fillStyle = g; x.fillRect(-20, -20, W + 40, H + 40);
+  // stadium lights
+  for (const lx of [W * .12, W * .88]) {
+    x.fillStyle = "rgba(255,255,220,.08)"; x.beginPath(); x.moveTo(lx, 40); x.lineTo(lx - 160, H); x.lineTo(lx + 160, H); x.fill();
+    x.fillStyle = "#fff8d6"; x.fillRect(lx - 16, 34, 32, 10);
+  }
+  // crowd
+  x.fillStyle = "#24305e"; x.fillRect(-20, H * .62, W + 40, H * .1);
+  for (let i = 0; i < W / 14; i++) { x.fillStyle = `hsl(${(i * 67) % 360},60%,${55 + Math.sin(now / 300 + i) * 8}%)`; x.beginPath(); x.arc(i * 14 + 7, H * .64 + Math.sin(i * 3) * 3 + (started && Math.sin(now / 150 + i) > .6 ? -3 : 0), 5, 0, 7); x.fill(); }
+  // grass stripes
+  const gy = H * .72;
+  for (let i = 0; i < 8; i++) { x.fillStyle = i % 2 ? "#2fa84f" : "#38b85a"; x.fillRect(-20, gy + (H - gy) * i / 8, W + 40, (H - gy) / 8 + 1); }
+  x.strokeStyle = "rgba(255,255,255,.6)"; x.lineWidth = 3; x.beginPath(); x.ellipse(W / 2, H - 40, W * .3, 24, 0, 0, 7); x.stroke();
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .033); last = now;
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .85; if (shake < .5) shake = 0; }
+  field(now);
+  if (!b) { x.restore(); return; }
+
+  if (alive && started) {
+    // wind starts blowing after 15 points
+    if (score >= 15) { windT += dt; wind = Math.sin(windT * .5) * Math.min(120 + score * 4, 420); }
+    b.vy += G * dt; b.vx += wind * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt; b.vr *= .99;
+    if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx) * .8; GB.sfx("tick"); }
+    if (b.x > W - r) { b.x = W - r; b.vx = -Math.abs(b.vx) * .8; GB.sfx("tick"); }
+    if (b.y > H - 46 - r) { b.y = H - 46 - r; die(); }
+    // stars
+    nextStar -= dt;
+    if (nextStar <= 0 && stars.length < 2) { stars.push({ x: 40 + Math.random() * (W - 80), y: H * .15 + Math.random() * H * .3, life: 6 }); nextStar = 4 + Math.random() * 3; }
+    stars = stars.filter(s => {
+      s.life -= dt;
+      if (Math.hypot(s.x - b.x, s.y - b.y) < r + 18) {
+        score += 3; sc.textContent = score; GB.sfx("star"); GB.vibrate(15);
+        parts.push({ x: s.x, y: s.y, vx: 0, vy: -1, a: 1, txt: "+3 ⭐" });
+        for (let i = 0; i < 14; i++) { const a = Math.random() * 7; parts.push({ x: s.x, y: s.y, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, a: 1, col: "#ffd166" }); }
+        return false;
+      }
+      return s.life > 0;
+    });
+  } else if (alive) {
+    b.y = H * .45 + Math.sin(now / 300) * 8;
+  }
+
+  stars.forEach(s => {
+    x.save(); x.translate(s.x, s.y); x.rotate(now / 500); x.globalAlpha = Math.min(s.life, 1);
+    x.fillStyle = "#ffd166"; x.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr = i % 2 ? 7 : 17; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    x.fill(); x.restore();
+  });
+  ball();
+
+  if (Math.abs(wind) > 30) {
+    x.fillStyle = "rgba(255,255,255,.85)"; x.font = "bold 16px system-ui"; x.textAlign = "center";
+    x.fillText("Wind " + (wind > 0 ? "➡️" : "⬅️") + " " + Math.round(Math.abs(wind) / 30), W / 2, 74);
+  }
+  if (alive && !started) {
+    x.fillStyle = "#fff"; x.font = "bold 18px system-ui"; x.textAlign = "center";
+    x.fillText("Tap the ball to kick it!", W / 2, b.y - r - 24);
+  }
+  parts = parts.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.a -= .025;
+    x.globalAlpha = Math.max(p.a, 0);
+    if (p.txt) { x.fillStyle = "#ffd166"; x.font = "900 22px system-ui"; x.textAlign = "center"; x.fillText(p.txt, p.x, p.y - 14); }
+    else { p.vy += .15; x.fillStyle = p.col; x.fillRect(p.x - 2, p.y - 2, 4, 4); }
+    x.globalAlpha = 1; return p.a > 0;
+  });
+  if (flash > 0) { x.fillStyle = `rgba(255,209,102,${flash * .25})`; x.fillRect(-20, -20, W + 40, H + 40); flash -= .05; }
+  x.restore();
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) kick(e.clientX, e.clientY); });
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize(); start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "skykick", title: "⚽ Sky Kick", hint: "Tap the ball to keep it in the air. Tap its side to send it the other way. Centre taps score double, stars give +3. Watch the wind!", play: start });
+});
+</script>
+</body>
+</html>

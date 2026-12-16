@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bamboo Chop</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0;touch-action:none}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🎋 <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// A panda chops a bamboo stalk from the bottom. Tap left or right to choose a side.
+// Thorny branches stick out of the stalk: never stand under one. The timer drains,
+// every chop refills it a little.
+const c = document.getElementById("c"), x = c.getContext("2d");
+let W, H, SEG, TW, BASE, segs = [], side = -1, score = 0, timeLeft = 1, alive = false, started = false;
+let last = 0, parts = [], chopAnim = 0, fallAnim = 0, shake = 0, lvlText = 0, dead = false, clouds = [];
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  SEG = Math.min(H * .1, 84); TW = Math.min(W * .2, 96); BASE = H - Math.max(H * .15, 90);
+}
+
+// A branch never sits on the opposite side right after another one: that would be unsolvable.
+function gen(prev) {
+  if (prev !== 0) return Math.random() < .55 ? 0 : prev;
+  const r = Math.random();
+  return r < .36 ? -1 : r < .72 ? 1 : 0;
+}
+
+function start() {
+  segs = [0, 0, 0];
+  while (segs.length < 14) segs.push(gen(segs[segs.length - 1]));
+  side = -1; score = 0; timeLeft = 1; parts = []; dead = false; started = false; alive = true;
+  sc.textContent = 0; bs.textContent = GB.best();
+}
+
+function chop(s) {
+  if (!alive) return;
+  started = true; side = s;
+  if (segs[0] === s) return die();
+  const b = segs.shift();
+  segs.push(gen(segs[segs.length - 1]));
+  parts.push({ log: true, b, x: W / 2, y: BASE - SEG / 2, vx: -s * (9 + Math.random() * 3), vy: -7, r: 0, vr: -s * .18, a: 1 });
+  for (let i = 0; i < 6; i++) parts.push({ x: W / 2 + s * TW * .4, y: BASE - SEG * .5, vx: (Math.random() - .5) * 8 - s * 3, vy: -Math.random() * 7 - 2, a: 1, leaf: true, r: Math.random() * 6 });
+  fallAnim = 1; chopAnim = 1;
+  score++; sc.textContent = score;
+  timeLeft = Math.min(1, timeLeft + Math.max(.05, .12 - score * .00025));
+  GB.sfx("tick"); GB.vibrate(8);
+  if (score % 25 === 0) { lvlText = 1; GB.sfx("good"); }
+  if (segs[0] === s) return die();
+}
+
+function die() {
+  if (!alive) return;
+  alive = false; dead = true; shake = 14;
+  GB.sfx("hit"); GB.vibrate(70);
+  setTimeout(() => GB.gameOver(score, { restart: start, revive }), 750);
+}
+
+// Continue after a rewarded ad: the dangerous branches near the ground are cleared
+function revive() { segs[0] = 0; segs[1] = 0; segs[2] = 0; timeLeft = 1; dead = false; started = false; alive = true; }
+
+function rr(px, py, w, h, r) { x.beginPath(); x.roundRect ? x.roundRect(px, py, w, h, r) : x.rect(px, py, w, h); }
+
+function segment(b, y, cx = W / 2, rot = 0, alpha = 1) {
+  x.save(); x.globalAlpha = alpha; x.translate(cx, y + SEG / 2); x.rotate(rot);
+  // branch with thorns
+  if (b) {
+    const L = TW * 1.25, bx = b * TW / 2;
+    x.fillStyle = "#4f7d1f";
+    x.beginPath(); x.moveTo(bx, -SEG * .18); x.lineTo(bx + b * L, -SEG * .02); x.lineTo(bx, SEG * .2); x.fill();
+    x.fillStyle = "#8b3a2b";
+    for (let i = 1; i <= 4; i++) {
+      const px = bx + b * L * i / 5, w = SEG * .09;
+      x.beginPath(); x.moveTo(px - w, -SEG * .06); x.lineTo(px, -SEG * .3); x.lineTo(px + w, -SEG * .06); x.fill();
+      x.beginPath(); x.moveTo(px - w, SEG * .06); x.lineTo(px, SEG * .26); x.lineTo(px + w, SEG * .06); x.fill();
+    }
+    x.fillStyle = "#79c142";
+    x.beginPath(); x.ellipse(bx + b * L, -SEG * .02, SEG * .22, SEG * .11, b * .4, 0, 7); x.fill();
+  }
+  // stalk
+  const g = x.createLinearGradient(-TW / 2, 0, TW / 2, 0);
+  g.addColorStop(0, "#5c9e2c"); g.addColorStop(.35, "#9bd65a"); g.addColorStop(1, "#4e8a22");
+  x.fillStyle = g; rr(-TW / 2, -SEG / 2, TW, SEG + 1, 6); x.fill();
+  x.fillStyle = "#3d6e18"; rr(-TW / 2 - 4, -SEG / 2 - 3, TW + 8, 8, 4); x.fill();
+  x.fillStyle = "rgba(255,255,255,.25)"; x.fillRect(-TW * .28, -SEG / 2 + 7, TW * .08, SEG - 10);
+  x.restore();
+}
+
+function panda(px, py, s) {
+  const r = SEG * .42;
+  x.save(); x.translate(px, py); x.scale(-s, 1);
+  // shadow
+  x.fillStyle = "rgba(0,0,0,.18)"; x.beginPath(); x.ellipse(0, 0, r * 1.1, r * .25, 0, 0, 7); x.fill();
+  if (dead) { x.translate(0, -r * .4); x.rotate(-1.3); }
+  // legs
+  x.fillStyle = "#1d1d26";
+  x.beginPath(); x.ellipse(-r * .45, -r * .25, r * .35, r * .3, 0, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(r * .45, -r * .25, r * .35, r * .3, 0, 0, 7); x.fill();
+  // body
+  x.fillStyle = "#fafafa"; x.beginPath(); x.ellipse(0, -r * 1.05, r * .95, r * .95, 0, 0, 7); x.fill();
+  x.fillStyle = "#1d1d26"; x.fillRect(-r * .95, -r * 1.35, r * 1.9, r * .45);
+  // axe arm
+  x.save(); x.translate(r * .55, -r * 1.25); x.rotate(-1.25 + chopAnim * 1.9);
+  x.fillStyle = "#1d1d26"; x.beginPath(); x.ellipse(r * .3, 0, r * .42, r * .2, 0, 0, 7); x.fill();
+  x.strokeStyle = "#a0662a"; x.lineWidth = r * .16; x.lineCap = "round";
+  x.beginPath(); x.moveTo(r * .4, 0); x.lineTo(r * 1.5, 0); x.stroke();
+  x.fillStyle = "#cfd8e3"; x.beginPath(); x.moveTo(r * 1.25, -r * .1); x.lineTo(r * 1.65, -r * .55); x.lineTo(r * 1.75, r * .05); x.lineTo(r * 1.45, r * .15); x.fill();
+  x.restore();
+  // head
+  x.fillStyle = "#1d1d26";
+  x.beginPath(); x.arc(-r * .6, -r * 2.75, r * .3, 0, 7); x.arc(r * .6, -r * 2.75, r * .3, 0, 7); x.fill();
+  x.fillStyle = "#fafafa"; x.beginPath(); x.arc(0, -r * 2.25, r * .82, 0, 7); x.fill();
+  x.fillStyle = "#1d1d26";
+  x.beginPath(); x.ellipse(-r * .3, -r * 2.3, r * .2, r * .27, -.4, 0, 7); x.fill();
+  x.beginPath(); x.ellipse(r * .38, -r * 2.3, r * .2, r * .27, .4, 0, 7); x.fill();
+  if (dead) {
+    x.strokeStyle = "#fff"; x.lineWidth = 2;
+    for (const ex of [-r * .3, r * .38]) { x.beginPath(); x.moveTo(ex - 4, -r * 2.34); x.lineTo(ex + 4, -r * 2.26); x.moveTo(ex + 4, -r * 2.34); x.lineTo(ex - 4, -r * 2.26); x.stroke(); }
+  } else {
+    x.fillStyle = "#fff";
+    x.beginPath(); x.arc(-r * .26, -r * 2.34, r * .07, 0, 7); x.arc(r * .42, -r * 2.34, r * .07, 0, 7); x.fill();
+  }
+  x.fillStyle = "#1d1d26"; x.beginPath(); x.ellipse(r * .1, -r * 2.0, r * .1, r * .07, 0, 0, 7); x.fill();
+  x.fillStyle = "#ff8fab"; x.globalAlpha = .6;
+  x.beginPath(); x.arc(-r * .5, -r * 1.95, r * .1, 0, 7); x.arc(r * .65, -r * 1.95, r * .1, 0, 7); x.fill();
+  x.restore();
+}
+
+function scenery() {
+  // the sky slowly turns to sunset as the score climbs
+  const t = Math.min(score / 150, 1);
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `hsl(${200 - t * 170},${70 + t * 10}%,${62 - t * 10}%)`);
+  g.addColorStop(1, `hsl(${190 - t * 160},70%,${84 - t * 10}%)`);
+  x.fillStyle = g; x.fillRect(-20, -20, W + 40, H + 40);
+  x.fillStyle = "rgba(255,255,255,.8)";
+  clouds.forEach(cl => {
+    cl.x += cl.v; if (cl.x > W + 120) cl.x = -120;
+    x.beginPath(); x.arc(cl.x, cl.y, cl.s, 0, 7); x.arc(cl.x + cl.s, cl.y + 4, cl.s * .8, 0, 7); x.arc(cl.x - cl.s, cl.y + 6, cl.s * .7, 0, 7); x.fill();
+  });
+  x.fillStyle = `hsl(${140 - t * 60},35%,${55 - t * 10}%)`;
+  x.beginPath(); x.moveTo(0, BASE);
+  for (let i = 0; i <= 8; i++) x.lineTo(W * i / 8, BASE - 50 - Math.sin(i * 1.7) * 30);
+  x.lineTo(W, BASE); x.fill();
+  x.fillStyle = "#6bbf3b"; x.fillRect(-20, BASE, W + 40, H - BASE + 20);
+  x.fillStyle = "#58a52f"; x.fillRect(-20, BASE, W + 40, 10);
+  // stump
+  x.fillStyle = "#4e8a22"; rr(W / 2 - TW / 2 - 8, BASE - 10, TW + 16, 22, 8); x.fill();
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .86; if (shake < .5) shake = 0; }
+  scenery();
+
+  if (alive && started) {
+    timeLeft -= dt * Math.min(.16 + score * .0022, .62);
+    if (timeLeft <= 0) { timeLeft = 0; die(); }
+  }
+  fallAnim = Math.max(0, fallAnim - dt * 9);
+  chopAnim = Math.max(0, chopAnim - dt * 7);
+
+  for (let i = segs.length - 1; i >= 0; i--) {
+    const y = BASE - (i + 1) * SEG - fallAnim * SEG;
+    if (y < -SEG * 2) continue;
+    segment(segs[i], y);
+  }
+  panda(W / 2 + side * (TW / 2 + SEG * .55), BASE + 6, side);
+
+  parts = parts.filter(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += .5;
+    if (p.log) { p.r += p.vr; segment(p.b, p.y - SEG / 2, p.x, p.r, .95); return p.y < H + SEG * 2; }
+    p.a -= .02; x.globalAlpha = Math.max(p.a, 0); x.fillStyle = "#8fd14f";
+    x.beginPath(); x.ellipse(p.x, p.y, 7, 3.5, p.r + p.y * .05, 0, 7); x.fill(); x.globalAlpha = 1;
+    return p.a > 0;
+  });
+
+  // timer bar
+  const bw = Math.min(W * .6, 300), bx = (W - bw) / 2, by = 62;
+  x.fillStyle = "rgba(0,0,0,.3)"; rr(bx - 3, by - 3, bw + 6, 20, 10); x.fill();
+  x.fillStyle = timeLeft < .25 ? "#ef476f" : timeLeft < .5 ? "#ffd166" : "#06d6a0";
+  rr(bx, by, Math.max(bw * timeLeft, 0), 14, 7); x.fill();
+
+  if (lvlText > 0) {
+    x.globalAlpha = Math.min(lvlText * 2, 1); x.fillStyle = "#fff"; x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 5;
+    x.font = "900 34px system-ui"; x.textAlign = "center";
+    x.strokeText("Level " + (score / 25 + 1), W / 2, H * .3); x.fillText("Level " + (score / 25 + 1), W / 2, H * .3);
+    x.globalAlpha = 1; lvlText -= dt * .7;
+  }
+  if (alive && !started) {
+    x.fillStyle = "rgba(255,255,255,.9)"; x.font = "bold 18px system-ui"; x.textAlign = "center";
+    x.fillText("◀ tap left      tap right ▶", W / 2, H - 30);
+  }
+  x.restore();
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) chop(e.clientX < W / 2 ? -1 : 1); });
+addEventListener("keydown", e => {
+  if (e.code === "ArrowLeft" || e.code === "KeyA") chop(-1);
+  if (e.code === "ArrowRight" || e.code === "KeyD") chop(1);
+});
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize();
+  for (let i = 0; i < 4; i++) clouds.push({ x: Math.random() * W, y: 90 + Math.random() * H * .3, s: 18 + Math.random() * 16, v: .15 + Math.random() * .3 });
+  start(); alive = false; bs.textContent = GB.best(); requestAnimationFrame(frame);
+  GB.intro({ id: "bamboochop", title: "🐼 Bamboo Chop", hint: "Tap left or right to chop the bamboo. Don't stand under a thorny branch, and keep chopping before the timer runs out!", play: start });
+});
+</script>
+</body>
+</html>

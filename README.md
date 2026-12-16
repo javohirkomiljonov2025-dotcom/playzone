@@ -1,6 +1,6 @@
 # PlayZone
 
-Free instant mini games (25 games, 5 of them premium 3D/arcade titles) that run in the browser and as a Telegram Mini App.
+Free instant mini games (30 games, 5 of them premium 3D/arcade titles) that run in the browser and as a Telegram Mini App.
 
 This folder is the static website, ready for GitHub Pages:
 Settings → Pages → Source: "Deploy from a branch" → Branch: `main`, folder `/ (root)`.
