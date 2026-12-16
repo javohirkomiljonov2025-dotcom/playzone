@@ -14,11 +14,11 @@ window.SITE_CONFIG = {
     //   "adsgram" — Adsgram (Telegram Mini Apps, easiest approval)
     //   "monetag" — Monetag (works on websites and Telegram Mini Apps)
     //   "none"    — no ads
-    provider: "demo",
+    provider: "none",
 
     // Use a different network when opened inside Telegram (empty = same as above).
     // Example: "adsense" for the website, "adsgram" inside Telegram.
-    telegramProvider: "",
+    telegramProvider: "adsgram",
 
     // Show a full-screen ad after every N games
     interstitialEvery: 3,
@@ -34,8 +34,8 @@ window.SITE_CONFIG = {
     },
 
     adsgram: {
-      interstitialBlockId: "", // "Interstitial" block ID from the Adsgram dashboard
-      rewardedBlockId: "",     // "Rewarded" block ID from the Adsgram dashboard
+      interstitialBlockId: "int-65952", // "Interstitial" block ID from the Adsgram dashboard
+      rewardedBlockId: "65953",         // "Rewarded" block ID from the Adsgram dashboard
     },
 
     monetag: {
