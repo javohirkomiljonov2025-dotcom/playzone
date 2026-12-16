@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Grid Blocks</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🟦 <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Grid Blocks — drag pieces onto the 8×8 board. Fill a row or column to clear it.
+// The game ends when none of your pieces fit.
+const N = 8;
+const SHAPES = [
+  [[0,0]], [[0,0],[0,1]], [[0,0],[1,0]], [[0,0],[0,1],[0,2]], [[0,0],[1,0],[2,0]],
+  [[0,0],[0,1],[0,2],[0,3]], [[0,0],[1,0],[2,0],[3,0]], [[0,0],[0,1],[0,2],[0,3],[0,4]], [[0,0],[1,0],[2,0],[3,0],[4,0]],
+  [[0,0],[0,1],[1,0],[1,1]], [[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]],
+  [[0,0],[1,0],[1,1]], [[0,1],[1,0],[1,1]], [[0,0],[0,1],[1,0]], [[0,0],[0,1],[1,1]],
+  [[0,0],[1,0],[2,0],[2,1]], [[0,1],[1,1],[2,1],[2,0]], [[0,0],[0,1],[1,0],[2,0]], [[0,0],[0,1],[1,1],[2,1]],
+  [[0,0],[0,1],[0,2],[1,1]], [[1,0],[1,1],[1,2],[0,1]], [[0,0],[1,0],[1,1],[2,0]], [[0,1],[1,0],[1,1],[2,1]],
+  [[0,0],[1,0],[2,0],[2,1],[2,2]], [[0,0],[0,1],[0,2],[1,0],[2,0]],
+];
+const COLORS = ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#8338ec", "#fb5607", "#3a86ff", "#ff006e"];
+
+const c = document.getElementById("c");
+let W, H, x, cell, BX, BY, trayY, slotW;
+let board, tray, score, combo, drag = null, alive = false, flashes = [], floats = [], last = 0;
+
+x = GB.fitCanvas(c, (w, h) => {
+  W = w; H = h;
+  const size = Math.min(W - 24, H - 250, 480);
+  cell = Math.floor(size / N);
+  BX = Math.round((W - cell * N) / 2); BY = 76;
+  trayY = BY + cell * N + 30;
+  slotW = Math.min(W, 520) / 3;
+});
+
+const trayCell = () => Math.min(cell * .55, (H - trayY - 20) / 5.2);
+const dims = s => [Math.max(...s.map(p => p[0])) + 1, Math.max(...s.map(p => p[1])) + 1];
+
+function newPiece() {
+  // early game: friendlier pieces
+  const pool = score < 150 ? SHAPES.filter(s => s.length <= 5 && s.length !== 9) : SHAPES;
+  return { shape: pool[Math.random() * pool.length | 0], color: COLORS[Math.random() * COLORS.length | 0] };
+}
+
+function refill() { tray = [newPiece(), newPiece(), newPiece()]; }
+
+function fits(shape, r, c0) {
+  return shape.every(([dr, dc]) => { const rr = r + dr, cc = c0 + dc; return rr >= 0 && cc >= 0 && rr < N && cc < N && !board[rr][cc]; });
+}
+function fitsAnywhere(shape) {
+  for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) if (fits(shape, r, k)) return true;
+  return false;
+}
+
+function start() {
+  board = Array.from({ length: N }, () => Array(N).fill(null));
+  score = 0; combo = 0; flashes = []; floats = [];
+  refill(); alive = true; hud();
+}
+
+function revive() {
+  // clear the 3 fullest rows and deal a fresh hand
+  const rows = board.map((row, i) => [row.filter(Boolean).length, i]).sort((a, b) => b[0] - a[0]).slice(0, 3);
+  rows.forEach(([, i]) => { board[i].forEach((v, k) => { if (v) flashes.push({ r: i, c: k, color: v, t: 0 }); }); board[i] = Array(N).fill(null); });
+  refill(); alive = true; GB.sfx("clear");
+}
+
+function hud() { sc.textContent = score; bs.textContent = Math.max(GB.best(), score); }
+
+function place(piece, r, c0) {
+  piece.shape.forEach(([dr, dc]) => board[r + dr][c0 + dc] = piece.color);
+  score += piece.shape.length;
+  GB.sfx("pop"); GB.vibrate(10);
+  // find full lines
+  const fullR = [], fullC = [];
+  for (let i = 0; i < N; i++) {
+    if (board[i].every(Boolean)) fullR.push(i);
+    if (board.every(row => row[i])) fullC.push(i);
+  }
+  const lines = fullR.length + fullC.length;
+  if (lines) {
+    combo++;
+    const pts = lines * 10 * lines + (combo - 1) * 10;
+    score += pts;
+    fullR.forEach(i => board[i].forEach((v, k) => flashes.push({ r: i, c: k, color: v, t: 0 })));
+    fullC.forEach(k => board.forEach((row, i) => flashes.push({ r: i, c: k, color: row[k], t: 0 })));
+    fullR.forEach(i => board[i] = Array(N).fill(null));
+    fullC.forEach(k => board.forEach(row => row[k] = null));
+    floats.push({ txt: (lines > 1 ? `${lines} lines! ` : "") + "+" + pts + (combo > 1 ? `  Combo x${combo}` : ""), a: 1, y: BY + cell * N / 2 });
+    GB.sfx(lines > 1 ? "clear" : "good"); GB.vibrate(30);
+  } else combo = 0;
+  hud();
+}
+
+function afterMove() {
+  if (tray.every(p => !p)) refill();
+  if (!tray.some(p => p && fitsAnywhere(p.shape))) {
+    alive = false;
+    setTimeout(() => GB.gameOver(score, { restart: start, revive }), 600);
+  }
+}
+
+// where would the dragged piece land?
+function dropCell() {
+  if (!drag) return null;
+  const p = tray[drag.i];
+  const left = drag.x - drag.ox, top = drag.y - drag.oy;
+  const r = Math.round((top - BY) / cell), k = Math.round((left - BX) / cell);
+  return fits(p.shape, r, k) ? [r, k] : null;
+}
+
+function slotCenter(i) { return [(W - slotW * 3) / 2 + slotW * (i + .5), trayY + (H - trayY) / 2 - 10]; }
+
+function roundCell(px, py, s, color, alpha = 1) {
+  x.globalAlpha = alpha;
+  x.fillStyle = color; x.beginPath(); x.roundRect(px + 1.5, py + 1.5, s - 3, s - 3, s * .18); x.fill();
+  x.fillStyle = "#ffffff45"; x.beginPath(); x.roundRect(px + 4, py + 4, s - 8, s * .22, s * .1); x.fill();
+  x.fillStyle = "#00000025"; x.fillRect(px + 3, py + s - 6, s - 6, 3);
+  x.globalAlpha = 1;
+}
+
+function draw(dt) {
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#14213d"); bg.addColorStop(1, "#0b132b");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  if (!board) return;
+  // board
+  x.fillStyle = "#ffffff10"; x.beginPath(); x.roundRect(BX - 6, BY - 6, cell * N + 12, cell * N + 12, 14); x.fill();
+  for (let r = 0; r < N; r++) for (let k = 0; k < N; k++) {
+    if (board[r][k]) roundCell(BX + k * cell, BY + r * cell, cell, board[r][k]);
+    else { x.fillStyle = "#ffffff0d"; x.beginPath(); x.roundRect(BX + k * cell + 2, BY + r * cell + 2, cell - 4, cell - 4, 5); x.fill(); }
+  }
+  // ghost preview + highlight of lines that would clear
+  const spot = dropCell();
+  if (spot) {
+    const p = tray[drag.i];
+    p.shape.forEach(([dr, dc]) => roundCell(BX + (spot[1] + dc) * cell, BY + (spot[0] + dr) * cell, cell, p.color, .35));
+  }
+  // clear animation
+  flashes = flashes.filter(f => {
+    f.t += dt * 3;
+    const s = cell * (1 - f.t), o = (cell - s) / 2;
+    if (s > 0) roundCell(BX + f.c * cell + o, BY + f.r * cell + o, s, "#ffffff", 1 - f.t);
+    return f.t < 1;
+  });
+  // tray
+  const tc = trayCell();
+  tray.forEach((p, i) => {
+    if (!p || (drag && drag.i === i)) return;
+    const [rows, cols] = dims(p.shape), [cx, cy] = slotCenter(i);
+    const ok = fitsAnywhere(p.shape);
+    p.shape.forEach(([dr, dc]) => roundCell(cx - cols * tc / 2 + dc * tc, cy - rows * tc / 2 + dr * tc, tc, ok ? p.color : "#555b6e"));
+  });
+  // dragged piece (full size, lifted above the finger)
+  if (drag) {
+    const p = tray[drag.i];
+    p.shape.forEach(([dr, dc]) => roundCell(drag.x - drag.ox + dc * cell, drag.y - drag.oy + dr * cell, cell, p.color, .95));
+  }
+  // floating score text
+  x.textAlign = "center"; x.font = "800 24px system-ui";
+  floats = floats.filter(f => { f.a -= dt * .8; f.y -= dt * 40; x.globalAlpha = Math.max(f.a, 0); x.fillStyle = "#ffd166"; x.fillText(f.txt, W / 2, f.y); x.globalAlpha = 1; return f.a > 0; });
+}
+
+addEventListener("pointerdown", e => {
+  if (!alive || GB.isUI(e)) return;
+  const tc = trayCell();
+  tray.forEach((p, i) => {
+    if (!p || drag) return;
+    const [cx, cy] = slotCenter(i);
+    if (Math.abs(e.clientX - cx) < slotW / 2 && Math.abs(e.clientY - cy) < tc * 3) {
+      const [rows, cols] = dims(p.shape);
+      // piece centre follows the finger, raised so it stays visible
+      drag = { i, x: e.clientX, y: e.clientY, ox: cols * cell / 2, oy: rows * cell + 50 };
+      GB.sfx("tick");
+    }
+  });
+});
+addEventListener("pointermove", e => { if (drag) { drag.x = e.clientX; drag.y = e.clientY; } });
+addEventListener("pointerup", () => {
+  if (!drag) return;
+  const spot = dropCell(), i = drag.i;
+  drag = null;
+  if (spot && alive) { place(tray[i], spot[0], spot[1]); tray[i] = null; afterMove(); }
+});
+
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min((t - last) / 1000 || 0, .05); last = t; draw(dt); }
+addEventListener("load", () => {
+  start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "gridblocks", title: "🟦 Grid Blocks", hint: "Drag pieces onto the board. Fill a whole row or column to clear it — clear several at once for big combos!", play: start });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hoop Shot</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🏀 <span id="sc">0</span></span><span id="lv">🏀🏀🏀</span></div>
+<canvas id="c"></canvas>
+<script>
+// Hoop Shot — flick the ball up into the hoop. A clean "swish" scores more,
+// and 3 baskets in a row set you on fire (double points). Miss 3 times and it's over.
+const c = document.getElementById("c");
+let W, H, x, BR;
+let ball, hoop, score, lives, streak, alive = false, flick = null, floats = [], parts = [], last = 0, made = 0;
+const G = 2300;
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; BR = Math.min(W, 500) * .06; if (ball && ball.rest) restBall(); });
+
+function restBall() { ball = { x: W / 2, y: H - 120, vx: 0, vy: 0, rest: true, scored: false, touched: false, rot: 0, prevY: H - 120 }; }
+
+function placeHoop() {
+  const span = Math.min(W, 520) * .32;
+  hoop = {
+    x: W / 2 + (made ? (Math.random() - .5) * 2 * span : 0),
+    y: H * (made < 3 ? .32 : .22 + Math.random() * .16),
+    w: BR * 3.9,
+    vx: made >= 8 ? (Math.random() < .5 ? -1 : 1) * Math.min(40 + made * 6, 170) : 0,
+  };
+}
+
+function start() { score = 0; lives = 3; streak = 0; made = 0; floats = []; parts = []; placeHoop(); restBall(); alive = true; hud(); }
+function revive() { lives = 1; restBall(); alive = true; hud(); }
+function hud() { sc.textContent = score; lv.textContent = "🏀".repeat(Math.max(lives, 0)) + "⚫".repeat(Math.max(0, 3 - lives)); }
+
+function rimPoints() { return [{ x: hoop.x - hoop.w / 2, y: hoop.y }, { x: hoop.x + hoop.w / 2, y: hoop.y }]; }
+
+function endShot() {
+  if (!ball.scored) {
+    lives--; streak = 0; GB.sfx("bad"); GB.vibrate(50);
+    floats.push({ x: W / 2, y: H * .5, txt: "Miss!", col: "#ef476f", a: 1 });
+    hud();
+    if (lives <= 0) { alive = false; setTimeout(() => GB.gameOver(score, { restart: start, revive }), 400); return; }
+  } else placeHoop();
+  restBall();
+}
+
+function step(dt) {
+  if (hoop.vx) {
+    hoop.x += hoop.vx * dt;
+    const lim = Math.min(W, 520) * .36;
+    if (hoop.x < W / 2 - lim || hoop.x > W / 2 + lim) hoop.vx *= -1;
+  }
+  if (ball.rest) return;
+  const n = 6;
+  for (let i = 0; i < n; i++) {
+    ball.prevY = ball.y;
+    ball.vy += G * dt / n;
+    ball.x += ball.vx * dt / n; ball.y += ball.vy * dt / n;
+    ball.rot += ball.vx * dt / n / BR;
+    // rim collisions (two solid points)
+    for (const p of rimPoints()) {
+      const dx = ball.x - p.x, dy = ball.y - p.y, d = Math.hypot(dx, dy);
+      if (d < BR && d > 0) {
+        const nx = dx / d, ny = dy / d, dot = ball.vx * nx + ball.vy * ny;
+        ball.x = p.x + nx * BR; ball.y = p.y + ny * BR;
+        if (dot < 0) { ball.vx -= 1.6 * dot * nx; ball.vy -= 1.6 * dot * ny; }
+        if (!ball.touched) GB.sfx("tick");
+        ball.touched = true;
+      }
+    }
+    // backboard
+    const bx = hoop.x + hoop.w / 2 + 6, top = hoop.y - BR * 3.2;
+    if (ball.x + BR > bx && ball.x < bx + 10 && ball.y > top && ball.y < hoop.y + 6 && ball.vx > 0) { ball.vx = -ball.vx * .6; ball.x = bx - BR; ball.touched = true; GB.sfx("tick"); }
+    // basket: centre crosses the rim line downwards between the rim points
+    if (!ball.scored && ball.vy > 0 && ball.prevY < hoop.y && ball.y >= hoop.y && Math.abs(ball.x - hoop.x) < hoop.w / 2 - BR * .25) {
+      ball.scored = true; made++; streak++;
+      const swish = !ball.touched, fire = streak >= 3;
+      const pts = (swish ? 3 : 2) * (fire ? 2 : 1);
+      score += pts; hud();
+      floats.push({ x: hoop.x, y: hoop.y - 40, txt: (swish ? "Swish! " : "") + "+" + pts + (fire ? " 🔥" : ""), col: swish ? "#ffd166" : "#fff", a: 1 });
+      GB.sfx(swish ? "clear" : "good"); GB.vibrate(25);
+      for (let k = 0; k < 16; k++) { const a = Math.random() * 6.28; parts.push({ x: hoop.x, y: hoop.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200 - 100, a: 1, col: fire ? "#ff6b00" : "#ffd166" }); }
+    }
+  }
+  if (ball.y > H + BR * 2 || ball.x < -BR * 3 || ball.x > W + BR * 3) endShot();
+}
+
+function drawBall(px, py, r, rot) {
+  x.save(); x.translate(px, py); x.rotate(rot);
+  const g = x.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r);
+  g.addColorStop(0, "#ffa94d"); g.addColorStop(1, "#e8590c");
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill();
+  x.strokeStyle = "#5c2b0b"; x.lineWidth = Math.max(1.5, r * .07);
+  x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke();
+  x.beginPath(); x.moveTo(-r, 0); x.lineTo(r, 0); x.stroke();
+  x.beginPath(); x.moveTo(0, -r); x.lineTo(0, r); x.stroke();
+  x.beginPath(); x.arc(-r * 1.25, 0, r * .9, -.75, .75); x.stroke();
+  x.beginPath(); x.arc(r * 1.25, 0, r * .9, Math.PI - .75, Math.PI + .75); x.stroke();
+  x.restore();
+}
+
+function drawHoop(front) {
+  const l = hoop.x - hoop.w / 2, r = hoop.x + hoop.w / 2;
+  if (!front) {
+    // backboard
+    x.fillStyle = "#ffffffdd"; x.fillRect(r + 6, hoop.y - BR * 3.2, 8, BR * 3.6);
+    x.fillStyle = "#adb5bd"; x.fillRect(r + 14, hoop.y - BR * 1.2, BR * .9, 5);
+    return;
+  }
+  // net
+  x.strokeStyle = "#ffffffcc"; x.lineWidth = 1.5;
+  const depth = BR * 1.8;
+  for (let i = 0; i <= 6; i++) { const t = i / 6; x.beginPath(); x.moveTo(l + t * hoop.w, hoop.y); x.lineTo(l + hoop.w * .18 + t * hoop.w * .64, hoop.y + depth); x.stroke(); }
+  for (let j = 1; j <= 3; j++) { const t = j / 3, inset = hoop.w * .18 * t; x.beginPath(); x.moveTo(l + inset, hoop.y + depth * t); x.lineTo(r - inset, hoop.y + depth * t); x.stroke(); }
+  // rim
+  x.strokeStyle = "#f03e3e"; x.lineWidth = 5; x.lineCap = "round";
+  x.beginPath(); x.moveTo(l, hoop.y); x.lineTo(r, hoop.y); x.stroke();
+}
+
+function draw(dt) {
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#1c1f4a"); g.addColorStop(1, "#3b1f5e");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  // arena lights
+  for (let i = 0; i < 5; i++) { x.fillStyle = "#ffffff0b"; x.beginPath(); x.moveTo(W * (i + .5) / 5, 0); x.lineTo(W * (i + .1) / 5, H); x.lineTo(W * (i + .9) / 5, H); x.fill(); }
+  // court floor
+  x.fillStyle = "#c97b3a"; x.fillRect(0, H - 80, W, 80);
+  x.fillStyle = "#b06a30"; for (let i = 0; i < W; i += 40) x.fillRect(i, H - 80, 2, 80);
+  if (!ball) return;
+  drawHoop(false);
+  // ball behind the net while dropping through it
+  const behind = ball.y > hoop.y && ball.y < hoop.y + BR * 2.5 && Math.abs(ball.x - hoop.x) < hoop.w / 2;
+  const scale = ball.rest ? 1 : Math.max(.75, Math.min(1, .75 + (ball.y / H) * .4));
+  if (behind) { drawBall(ball.x, ball.y, BR * scale, ball.rot); drawHoop(true); }
+  else { drawHoop(true); drawBall(ball.x, ball.y, BR * scale, ball.rot); }
+  // flick guide
+  if (ball.rest && alive) {
+    x.fillStyle = "#ffffff90"; x.font = "600 15px system-ui"; x.textAlign = "center";
+    x.fillText(flick ? "release!" : "Swipe up to shoot ⤴", W / 2, H - 40);
+    if (streak >= 3) { x.fillStyle = "#ff922b"; x.font = "800 18px system-ui"; x.fillText(`🔥 On fire ×${streak}`, W / 2, H - 170); }
+  }
+  parts = parts.filter(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 600 * dt; p.a -= dt * 1.5; x.globalAlpha = Math.max(p.a, 0); x.fillStyle = p.col; x.fillRect(p.x - 3, p.y - 3, 6, 6); x.globalAlpha = 1; return p.a > 0; });
+  x.font = "800 24px system-ui"; x.textAlign = "center";
+  floats = floats.filter(f => { f.a -= dt * .9; f.y -= dt * 50; x.globalAlpha = Math.max(f.a, 0); x.fillStyle = f.col; x.fillText(f.txt, f.x, f.y); x.globalAlpha = 1; return f.a > 0; });
+}
+
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min((t - last) / 1000 || 0, .033); last = t; if (alive) step(dt); draw(dt); }
+
+// Flick: remember the last few pointer positions and throw with their velocity
+addEventListener("pointerdown", e => { if (GB.isUI(e) || !alive || !ball.rest) return; flick = [{ x: e.clientX, y: e.clientY, t: performance.now() }]; });
+addEventListener("pointermove", e => { if (flick) { flick.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (flick.length > 6) flick.shift(); } });
+addEventListener("pointerup", e => {
+  if (!flick) return;
+  const a = flick[0], b = { x: e.clientX, y: e.clientY, t: performance.now() };
+  flick = null;
+  const dt = Math.max((b.t - a.t) / 1000, .016), dx = b.x - a.x, dy = b.y - a.y;
+  if (dy > -25) return;                       // needs an upward swipe
+  // turn swipe speed into a throw; cap it so throws stay controllable
+  let vx = dx / dt * .55, vy = dy / dt * .55;
+  const sp = Math.hypot(vx, vy), max = Math.sqrt(2 * G * H) * 1.05, min = Math.sqrt(2 * G * H * .35);
+  const k = Math.max(min, Math.min(max, sp)) / sp; vx *= k; vy *= k;
+  Object.assign(ball, { vx, vy, rest: false });
+  GB.sfx("jump");
+});
+addEventListener("load", () => {
+  start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "hoopshot", title: "🏀 Hoop Shot", hint: "Swipe up to shoot. Clean swish = +3, 3 in a row = 🔥 double points. 3 misses and you're out!", play: start });
+});
+</script>
+</body>
+</html>

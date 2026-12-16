@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Math Rush</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>
+  body{background:radial-gradient(circle at 50% 20%,#7f2e00,#1a0a00 75%)}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:70px 20px 30px;gap:26px}
+  #bar{width:min(90vw,420px);height:12px;border-radius:6px;background:#ffffff1c;overflow:hidden}
+  #fill{height:100%;width:100%;border-radius:6px;background:linear-gradient(90deg,#ffd166,#f8961e)}
+  #q{font:800 clamp(40px,13vw,72px)/1.1 system-ui;text-align:center;letter-spacing:1px;transition:transform .15s}
+  #q.ok{color:#06d6a0;transform:scale(1.06)}#q.no{color:#ef476f;animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+  #streak{min-height:24px;font:700 18px system-ui;color:#ffd166}
+  .btns{display:flex;gap:16px;width:min(90vw,420px)}
+  .btns button{flex:1;border:0;border-radius:22px;padding:26px 0;font:800 30px system-ui;color:#fff;cursor:pointer;box-shadow:0 8px 0 #0005;transition:transform .08s,box-shadow .08s}
+  .btns button:active{transform:translateY(6px);box-shadow:0 2px 0 #0005}
+  #yes{background:linear-gradient(180deg,#06d6a0,#079e78)}#no{background:linear-gradient(180deg,#ef476f,#c0284e)}
+  .keys{opacity:.45;font-size:13px}
+</style>
+</head>
+<body>
+<div id="gb-hud"><span>➗ <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<div id="app">
+  <div id="bar"><div id="fill"></div></div>
+  <div id="q">2 + 2 = 4</div>
+  <div id="streak"></div>
+  <div class="btns"><button id="yes">✓</button><button id="no">✗</button></div>
+  <div class="keys">Keyboard: ← true · → false</div>
+</div>
+<script>
+// Math Rush — is the equation true or false? Answer before the bar runs out.
+let score, cur, tLeft, tMax, alive = false, raf, lastT, streak;
+const $ = id => document.getElementById(id);
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+
+function makeQuestion() {
+  const lvl = score;
+  const ops = lvl < 5 ? ["+", "−"] : lvl < 12 ? ["+", "−", "×"] : ["+", "−", "×", "÷"];
+  const op = ops[rnd(0, ops.length - 1)];
+  const big = 5 + Math.min(lvl * 2, 60);
+  let a, b, res;
+  if (op === "+") { a = rnd(1, big); b = rnd(1, big); res = a + b; }
+  if (op === "−") { a = rnd(2, big); b = rnd(1, a); res = a - b; }
+  if (op === "×") { a = rnd(2, 4 + Math.min(lvl / 2, 8) | 0); b = rnd(2, 9); res = a * b; }
+  if (op === "÷") { b = rnd(2, 9); res = rnd(2, 9 + Math.min(lvl / 3, 6) | 0); a = b * res; }
+  const truth = Math.random() < .5;
+  let shown = res;
+  if (!truth) {
+    // tricky wrong answers: close to the real one
+    const deltas = [-2, -1, 1, 2, 10, -10, op === "×" ? a : 3];
+    do shown = res + deltas[rnd(0, deltas.length - 1)]; while (shown === res || shown < 0);
+  }
+  return { text: `${a} ${op} ${b} = ${shown}`, truth };
+}
+
+function next() {
+  cur = makeQuestion();
+  $("q").textContent = cur.text;
+  tMax = tLeft = Math.max(1.4, 4 - score * .07);
+}
+
+function answer(val) {
+  if (!alive) return;
+  const q = $("q");
+  q.classList.remove("ok", "no"); void q.offsetWidth;
+  if (val === cur.truth) {
+    score++; streak++;
+    q.classList.add("ok"); GB.sfx("good"); GB.vibrate(10);
+    $("streak").textContent = streak >= 5 ? `🔥 ${streak} in a row!` : "";
+    hud(); next();
+  } else {
+    q.classList.add("no"); fail();
+  }
+}
+
+function fail() {
+  alive = false; cancelAnimationFrame(raf);
+  GB.sfx("bad"); GB.vibrate(80);
+  $("streak").textContent = `Answer: ${cur.truth ? "TRUE ✓" : "FALSE ✗"}`;
+  setTimeout(() => GB.gameOver(score, { restart: start, revive }), 700);
+}
+
+function loop(t) {
+  const dt = (t - lastT) / 1000; lastT = t;
+  tLeft -= Math.min(dt, .1);
+  $("fill").style.width = Math.max(0, tLeft / tMax * 100) + "%";
+  if (tLeft <= 0) { $("q").classList.add("no"); return fail(); }
+  raf = requestAnimationFrame(loop);
+}
+
+function run() { alive = true; $("q").classList.remove("ok", "no"); lastT = performance.now(); raf = requestAnimationFrame(loop); }
+function hud() { $("sc").textContent = score; $("bs").textContent = Math.max(GB.best(), score); }
+function start() { score = 0; streak = 0; $("streak").textContent = ""; hud(); next(); run(); }
+function revive() { streak = 0; $("streak").textContent = ""; next(); run(); }
+
+$("yes").onclick = () => answer(true);
+$("no").onclick = () => answer(false);
+addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft" || e.key === "t") answer(true);
+  if (e.key === "ArrowRight" || e.key === "f") answer(false);
+});
+addEventListener("load", () => {
+  score = 0; hud();
+  GB.intro({ id: "mathrush", title: "➗ Math Rush", hint: "Is the equation true or false? Tap ✓ or ✗ before the bar runs out. It gets faster!", play: start });
+});
+</script>
+</body>
+</html>

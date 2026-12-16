@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Memory Flip</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>
+  body{background:radial-gradient(circle at 50% 0%,#3c096c,#10002b 70%)}
+  #bar{position:fixed;top:52px;left:16px;right:16px;height:8px;border-radius:4px;background:#ffffff18;overflow:hidden;z-index:4}
+  #bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#06d6a0,#ffd166);border-radius:4px;transition:width .25s linear}
+  #bar i.low{background:linear-gradient(90deg,#ef476f,#ff6b6b)}
+  #board{position:fixed;left:0;right:0;top:76px;bottom:16px;display:flex;align-items:center;justify-content:center}
+  #grid{display:grid;gap:10px}
+  .card{perspective:600px;cursor:pointer}
+  .in{position:relative;width:100%;height:100%;transition:transform .35s;transform-style:preserve-3d}
+  .card.up .in,.card.done .in{transform:rotateY(180deg)}
+  .f,.b{position:absolute;inset:0;border-radius:12px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;align-items:center;justify-content:center}
+  .f{background:linear-gradient(135deg,#7209b7,#b5179e);box-shadow:inset 0 0 0 2px #ffffff30,0 4px 10px #0006}
+  .f::after{content:"?";font:800 26px system-ui;color:#ffffff55}
+  .b{background:#fff;transform:rotateY(180deg);box-shadow:0 4px 10px #0006}
+  .card.done .b{background:#d8f3dc;animation:pop .4s}
+  .card.bad .b{background:#ffd6d6}
+  @keyframes pop{50%{transform:rotateY(180deg) scale(1.12)}}
+  #toast{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%) scale(.8);font:800 34px system-ui;opacity:0;transition:.3s;z-index:6;pointer-events:none;text-shadow:0 4px 20px #000}
+  #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+</style>
+</head>
+<body>
+<div id="gb-hud"><span>🃏 <span id="sc">0</span></span><span id="lvl">Level 1</span><span>⏱ <span id="tm">0</span></span></div>
+<div id="bar"><i id="fill"></i></div>
+<div id="board"><div id="grid"></div></div>
+<div id="toast"></div>
+<script>
+// Memory Flip — find all pairs before the timer runs out. Every level adds more cards.
+const EMOJI = ["🍎","🍌","🍇","🍉","🍓","🍒","🥝","🍍","🥥","🍑","🥕","🌽","🍄","🌸","🌻","⭐","🌙","⚡","🔥","💎","🎈","🎁","🎲","🎯","🚀","🛸","🐙","🦊","🐼","🐸","🦄","🐝","🐳","🦋","🍩","🍦"];
+const LEVELS = [6, 8, 10, 12, 15];               // pairs per level (then stays at 15)
+let score, level, timeLeft, timeMax, open, lock, matched, pairs, combo, alive = false, timer, lastTick;
+let peeking = false, dealId = 0;   // timer is paused while cards are shown / between levels
+
+const $ = id => document.getElementById(id);
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 900); }
+
+function layout() {
+  const n = pairs * 2;
+  const cols = n <= 16 ? 4 : n <= 24 ? 4 : 5;
+  const rows = Math.ceil(n / cols);
+  const bw = innerWidth - 24, bh = innerHeight - 100;
+  const size = Math.floor(Math.min((bw - (cols - 1) * 10) / cols, (bh - (rows - 1) * 10) / rows, 110));
+  const g = $("grid");
+  g.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`;
+  g.style.gridAutoRows = size + "px";
+  g.style.fontSize = Math.floor(size * .5) + "px";
+}
+
+function deal() {
+  pairs = LEVELS[Math.min(level - 1, LEVELS.length - 1)];
+  const pool = EMOJI.slice().sort(() => Math.random() - .5).slice(0, pairs);
+  const deck = [...pool, ...pool].sort(() => Math.random() - .5);
+  $("grid").innerHTML = deck.map((e, i) => `<div class="card" data-e="${e}" data-i="${i}"><div class="in"><div class="f"></div><div class="b">${e}</div></div></div>`).join("");
+  layout();
+  open = []; lock = false; matched = 0;
+  timeMax = timeLeft = Math.round(pairs * 4.2 + 6 - Math.min(level, 6));
+  $("lvl").textContent = "Level " + level;
+  // quick peek at the start of each level
+  lock = peeking = true;
+  const id = ++dealId;
+  document.querySelectorAll(".card").forEach(c => c.classList.add("up"));
+  setTimeout(() => {
+    if (id !== dealId) return;
+    document.querySelectorAll(".card").forEach(c => c.classList.remove("up"));
+    lock = peeking = false;
+  }, 900 + pairs * 60);
+  hud();
+}
+
+function hud() {
+  $("sc").textContent = score;
+  $("tm").textContent = Math.ceil(timeLeft);
+  $("fill").style.width = Math.max(0, timeLeft / timeMax * 100) + "%";
+  $("fill").classList.toggle("low", timeLeft < 6);
+}
+
+function flip(card) {
+  if (!alive || lock || card.classList.contains("up") || card.classList.contains("done")) return;
+  card.classList.add("up"); GB.sfx("tick");
+  open.push(card);
+  if (open.length < 2) return;
+  const [a, b] = open; open = [];
+  if (a.dataset.e === b.dataset.e) {
+    combo++;
+    const pts = 10 + (combo - 1) * 5;
+    score += pts; matched++;
+    setTimeout(() => { a.classList.add("done"); b.classList.add("done"); }, 200);
+    GB.sfx("good"); GB.vibrate(15);
+    if (combo >= 3) toast("Combo x" + combo + "!");
+    if (matched === pairs) {
+      const bonus = Math.ceil(timeLeft) * 2;
+      score += bonus; level++;
+      lock = peeking = true; GB.sfx("clear");
+      setTimeout(() => toast("Level clear! +" + bonus), 350);
+      setTimeout(deal, 1400);
+    }
+  } else {
+    combo = 0; lock = true;
+    setTimeout(() => { a.classList.add("bad"); b.classList.add("bad"); GB.sfx("bad"); }, 250);
+    setTimeout(() => { a.classList.remove("up", "bad"); b.classList.remove("up", "bad"); lock = false; }, 800);
+  }
+  hud();
+}
+
+function loop(t) {
+  if (!alive) return;
+  const dt = (t - lastTick) / 1000; lastTick = t;
+  if (!peeking) timeLeft -= Math.min(dt, .1);
+  if (timeLeft <= 0) { timeLeft = 0; hud(); return end(); }
+  hud();
+  timer = requestAnimationFrame(loop);
+}
+
+function run() { alive = true; lastTick = performance.now(); cancelAnimationFrame(timer); timer = requestAnimationFrame(loop); }
+
+function start() { score = 0; level = 1; combo = 0; deal(); run(); }
+
+function revive() { timeLeft = Math.min(timeMax, timeLeft + 15); lock = false; toast("+15 seconds!"); run(); }
+
+function end() {
+  alive = false; GB.vibrate(60);
+  document.querySelectorAll(".card:not(.done)").forEach(c => c.classList.add("up"));
+  setTimeout(() => {
+    document.querySelectorAll(".card:not(.done)").forEach(c => { if (!open.includes(c)) c.classList.remove("up"); });
+    open = [];
+    GB.gameOver(score, { restart: start, revive });
+  }, 900);
+}
+
+$("grid").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) flip(c); });
+addEventListener("resize", () => pairs && layout());
+addEventListener("load", () => {
+  score = 0; level = 1; deal(); lock = true;
+  GB.intro({ id: "memoryflip", title: "🃏 Memory Flip", hint: "Remember the cards, then find every pair before time runs out. Matches in a row give combo points!", play: start });
+});
+</script>
+</body>
+</html>

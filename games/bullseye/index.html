@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bullseye</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🎯 <span id="sc">0</span></span><span id="lv">🏹🏹🏹</span></div>
+<canvas id="c"></canvas>
+<script>
+// Bullseye — pull back and release to shoot. Watch the wind!
+// Hit the centre for 10 points; missing the target costs one of your 3 arrows.
+const c = document.getElementById("c");
+let W, H, x, GY, S;                     // S = scale unit
+let bow, target, arrow, stuck, wind, score, lives, streak, shots, alive = false, drag = null, floats = [], t = 0, last = 0;
+const G = 900;
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; GY = H - 70; S = Math.min(W, H) / 400; if (bow) bow = { x: Math.max(50, W * .1), y: GY - 60 * S }; });
+
+function newTarget() {
+  const far = Math.min(shots / 12, 1);
+  target = {
+    x: W * (.55 + far * .35 * Math.random() + far * .05),
+    y: GY - (60 + Math.random() * (H * .45)) * (W > H ? .9 : 1),
+    r: Math.max(26, 46 - shots * .8) * S,
+    vy: shots >= 6 ? (Math.random() < .5 ? -1 : 1) * Math.min(20 + shots * 4, 110) * S : 0,
+  };
+  target.y = Math.min(GY - target.r - 20, Math.max(90 + target.r, target.y));
+  wind = shots < 2 ? 0 : Math.round((Math.random() - .5) * Math.min(4 + shots, 24)) ;
+}
+
+function start() {
+  bow = { x: Math.max(50, W * .1), y: GY - 60 * S };
+  score = 0; lives = 3; streak = 0; shots = 0; stuck = []; floats = []; arrow = null;
+  newTarget(); alive = true; hud();
+}
+function revive() { lives = 1; arrow = null; alive = true; hud(); }
+function hud() { sc.textContent = score; lv.textContent = "🏹".repeat(Math.max(lives, 0)); }
+
+function release() {
+  if (!drag || arrow) return;
+  const dx = drag.sx - drag.x, dy = drag.sy - drag.y, len = Math.min(Math.hypot(dx, dy), 160 * S);
+  drag = null;
+  if (len < 15 * S) return;
+  const p = len / (160 * S), v = (380 + p * 620) * S, a = Math.atan2(dy, dx);
+  arrow = { x: bow.x, y: bow.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v };
+  GB.sfx("jump");
+}
+
+function result(ring) {
+  shots++;
+  if (ring > 0) {
+    streak = ring === 10 ? streak + 1 : 0;
+    const pts = ring * (streak >= 2 ? 2 : 1);
+    score += pts;
+    floats.push({ x: target.x, y: target.y - target.r - 10, txt: (ring === 10 ? "BULLSEYE! " : "") + "+" + pts + (streak >= 2 ? " ×2" : ""), col: ring === 10 ? "#ffd166" : "#fff", a: 1.3 });
+    GB.sfx(ring === 10 ? "clear" : "good"); GB.vibrate(ring === 10 ? 40 : 15);
+  } else {
+    lives--; streak = 0; GB.sfx("bad"); GB.vibrate(50);
+    floats.push({ x: W / 2, y: H / 2, txt: "Miss!", col: "#ef476f", a: 1 });
+    if (lives <= 0) { alive = false; hud(); setTimeout(() => GB.gameOver(score, { restart: start, revive }), 600); return; }
+  }
+  hud();
+  setTimeout(() => { if (alive) { stuck = []; newTarget(); } }, 700);
+}
+
+function step(dt) {
+  t += dt;
+  if (target.vy) {
+    target.y += target.vy * dt;
+    if (target.y < 90 + target.r || target.y > GY - target.r - 10) target.vy *= -1;
+    stuck.forEach(s => s.y += target.vy * dt);
+  }
+  if (!arrow) return;
+  const n = 4;
+  for (let i = 0; i < n; i++) {
+    arrow.vy += G * S * dt / n; arrow.vx += wind * 6 * S * dt / n;
+    const px = arrow.x;
+    arrow.x += arrow.vx * dt / n; arrow.y += arrow.vy * dt / n;
+    // target face is the vertical line at target.x
+    if (px < target.x && arrow.x >= target.x) {
+      const off = Math.abs(arrow.y - target.y) / target.r;
+      if (off <= 1) {
+        const ring = off < .2 ? 10 : off < .4 ? 8 : off < .6 ? 6 : off < .8 ? 4 : 2;
+        stuck.push({ x: target.x, y: arrow.y, a: Math.atan2(arrow.vy, arrow.vx) });
+        arrow = null; result(ring); return;
+      }
+    }
+    if (arrow.y > GY || arrow.x > W + 40 || arrow.x < -40 || arrow.y > H) { arrow = null; result(0); return; }
+  }
+}
+
+function drawArrow(px, py, ang, len = 46 * S) {
+  x.save(); x.translate(px, py); x.rotate(ang);
+  x.strokeStyle = "#7f5539"; x.lineWidth = 3 * S; x.beginPath(); x.moveTo(-len, 0); x.lineTo(0, 0); x.stroke();
+  x.fillStyle = "#adb5bd"; x.beginPath(); x.moveTo(4 * S, 0); x.lineTo(-6 * S, -4 * S); x.lineTo(-6 * S, 4 * S); x.fill();
+  x.fillStyle = "#ef476f"; x.beginPath(); x.moveTo(-len, 0); x.lineTo(-len - 8 * S, -6 * S); x.lineTo(-len + 6 * S, 0); x.lineTo(-len - 8 * S, 6 * S); x.fill();
+  x.restore();
+}
+
+function draw(dt) {
+  const sky = x.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#8ecae6"); sky.addColorStop(1, "#d8f3dc");
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  // hills
+  x.fillStyle = "#95d5b2"; x.beginPath(); x.moveTo(0, GY); for (let i = 0; i <= W; i += 20) x.lineTo(i, GY - 60 - Math.sin(i / 120) * 30); x.lineTo(W, GY); x.fill();
+  x.fillStyle = "#52b788"; x.fillRect(0, GY, W, H - GY);
+  if (!target) return;
+  // clouds drift with the wind
+  x.fillStyle = "#ffffffcc";
+  for (let i = 0; i < 4; i++) { const cx = ((i * W / 3 + t * (wind || 1) * 8) % (W + 200) + W + 200) % (W + 200) - 100; x.beginPath(); x.arc(cx, 60 + i * 25, 22, 0, 7); x.arc(cx + 25, 55 + i * 25, 28, 0, 7); x.arc(cx + 52, 62 + i * 25, 20, 0, 7); x.fill(); }
+  // wind indicator
+  x.fillStyle = "#1d3557"; x.font = `700 ${Math.round(15)}px system-ui`; x.textAlign = "center";
+  x.fillText(wind === 0 ? "No wind" : `Wind ${Math.abs(wind)} ${wind > 0 ? "→" : "←"}`, W / 2, 80);
+  // target stand + face (side-on: rings shown as stacked bands)
+  x.fillStyle = "#6f4518"; x.fillRect(target.x + 4, target.y, 6, GY - target.y);
+  const rings = ["#ffffff", "#212529", "#4cc9f0", "#ef476f", "#ffd166"];
+  for (let i = 0; i < 5; i++) {
+    const rr = target.r * (1 - i * .2);
+    x.fillStyle = rings[i]; x.beginPath(); x.ellipse(target.x, target.y, Math.max(6, rr * .28), rr, 0, 0, 7); x.fill();
+  }
+  x.strokeStyle = "#00000030"; x.lineWidth = 1; x.beginPath(); x.ellipse(target.x, target.y, target.r * .28, target.r, 0, 0, 7); x.stroke();
+  stuck.forEach(s => drawArrow(s.x + 8 * S, s.y, s.a));
+  // archer + bow
+  const aim = drag ? Math.atan2(drag.sy - drag.y, drag.sx - drag.x) : -.35;
+  const pull = drag ? Math.min(Math.hypot(drag.sx - drag.x, drag.sy - drag.y), 160 * S) / (160 * S) : 0;
+  x.fillStyle = "#3d405b"; x.fillRect(bow.x - 26 * S, bow.y - 10 * S, 14 * S, GY - bow.y + 10 * S);
+  x.beginPath(); x.arc(bow.x - 19 * S, bow.y - 22 * S, 10 * S, 0, 7); x.fill();
+  x.save(); x.translate(bow.x, bow.y); x.rotate(aim);
+  x.strokeStyle = "#7f5539"; x.lineWidth = 4 * S; x.beginPath(); x.arc(0, 0, 34 * S, -1.25, 1.25); x.stroke();
+  x.strokeStyle = "#ced4da"; x.lineWidth = 1.5; x.beginPath();
+  x.moveTo(Math.cos(-1.25) * 34 * S, Math.sin(-1.25) * 34 * S); x.lineTo(-pull * 30 * S, 0); x.lineTo(Math.cos(1.25) * 34 * S, Math.sin(1.25) * 34 * S); x.stroke();
+  x.restore();
+  if (!arrow && alive) drawArrow(bow.x + Math.cos(aim) * (10 - pull * 30) * S, bow.y + Math.sin(aim) * (10 - pull * 30) * S, aim);
+  // short trajectory preview (first part of the flight only)
+  if (drag && alive && !arrow) {
+    const len = pull * 160 * S, v = (380 + pull * 620) * S;
+    let px = bow.x, py = bow.y, vx = Math.cos(aim) * v, vy = Math.sin(aim) * v;
+    x.fillStyle = "#1d355790";
+    for (let i = 0; i < 14; i++) { for (let k = 0; k < 3; k++) { vy += G * S * .012; px += vx * .012; py += vy * .012; } x.beginPath(); x.arc(px, py, 2.5, 0, 7); x.fill(); }
+  }
+  if (arrow) drawArrow(arrow.x, arrow.y, Math.atan2(arrow.vy, arrow.vx));
+  x.font = "800 22px system-ui"; x.textAlign = "center";
+  floats = floats.filter(f => { f.a -= dt; f.y -= dt * 40; x.globalAlpha = Math.max(0, Math.min(1, f.a)); x.fillStyle = f.col; x.strokeStyle = "#00000060"; x.lineWidth = 3; x.strokeText(f.txt, f.x, f.y); x.fillText(f.txt, f.x, f.y); x.globalAlpha = 1; return f.a > 0; });
+  if (alive && !arrow && !drag && shots === 0) { x.fillStyle = "#1d3557"; x.font = "600 15px system-ui"; x.fillText("Pull back anywhere and release ↖", W / 2, GY + 40); }
+}
+
+function frame(tm) { requestAnimationFrame(frame); const dt = Math.min((tm - last) / 1000 || 0, .033); last = tm; if (alive) step(dt); draw(dt); }
+addEventListener("pointerdown", e => { if (GB.isUI(e) || !alive || arrow) return; drag = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY }; });
+addEventListener("pointermove", e => { if (drag) { drag.x = e.clientX; drag.y = e.clientY; } });
+addEventListener("pointerup", release);
+addEventListener("load", () => {
+  start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "bullseye", title: "🎯 Bullseye", hint: "Pull back and release to shoot — like a slingshot. Mind the wind! Centre = 10 points, 2 bullseyes in a row double up.", play: start });
+});
+</script>
+</body>
+</html>

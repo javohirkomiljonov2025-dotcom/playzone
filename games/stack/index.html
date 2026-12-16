@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stack Tower</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🧱 <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+const c = document.getElementById("c"), x = c.getContext("2d");
+const BH = 34;                         // block height
+let W, H, blocks, cur, cam, camT, score, combo, alive = false, falling = [], flash = 0;
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+const hue = i => (200 + i * 9) % 360;
+
+function start() {
+  const w = Math.min(W * .6, 260);
+  blocks = [{ x: (W - w) / 2, w, i: 0 }];
+  score = 0; combo = 0; cam = camT = 0; falling = [];
+  sc.textContent = 0; bs.textContent = GB.best();
+  spawn(); alive = true;
+}
+
+function spawn() {
+  const top = blocks[blocks.length - 1], i = blocks.length;
+  const sp = Math.min(2.2 + i * .12, 7.5);
+  // The new block slides in from the edge, already half visible
+  cur = { x: i % 2 ? -top.w * .5 : W - top.w * .5, w: top.w, i, v: i % 2 ? sp : -sp };
+}
+
+function place() {
+  if (!alive) return;
+  const top = blocks[blocks.length - 1];
+  const l = Math.max(cur.x, top.x), r = Math.min(cur.x + cur.w, top.x + top.w);
+  const y = yOf(cur.i);
+  if (r - l <= 0) { falling.push({ ...cur, y, vy: 0 }); return die(); }
+  if (Math.abs(cur.x - top.x) < 5) {     // perfect drop
+    cur.x = top.x; combo++; flash = 1; GB.vibrate(25); GB.sfx(combo >= 3 ? "clear" : "good");
+    if (combo >= 3) { cur.w = Math.min(cur.w + 10, W * .8); cur.x -= 5; }  // combo bonus: block grows
+  } else {
+    combo = 0; GB.vibrate(10); GB.sfx("pop");
+    const off = cur.x < l ? { x: cur.x, w: l - cur.x } : { x: r, w: cur.x + cur.w - r };
+    falling.push({ ...off, i: cur.i, y, vy: 0 });
+    cur.x = l; cur.w = r - l;
+  }
+  blocks.push({ x: cur.x, w: cur.w, i: cur.i });
+  score++; sc.textContent = score;
+  camT = Math.max(0, blocks.length * BH - H * .45);
+  spawn();
+}
+
+function die() { alive = false; GB.vibrate(60); GB.sfx("hit"); setTimeout(() => GB.gameOver(score, { restart: start, revive }), 600); }
+
+// Continue after a rewarded ad: a fresh block appears on top of the tower
+function revive() { combo = 0; spawn(); alive = true; }
+
+const yOf = i => H - 80 - (i + 1) * BH + cam;
+
+function block(b, y, a = 1) {
+  x.globalAlpha = a;
+  x.fillStyle = `hsl(${hue(b.i)},70%,58%)`; x.fillRect(b.x, y, b.w, BH);
+  x.fillStyle = `hsl(${hue(b.i)},70%,70%)`; x.fillRect(b.x, y, b.w, 5);
+  x.fillStyle = `hsl(${hue(b.i)},70%,42%)`; x.fillRect(b.x, y + BH - 5, b.w, 5);
+  x.globalAlpha = 1;
+}
+
+function frame() {
+  requestAnimationFrame(frame);
+  if (!blocks) return;
+  cam += (camT - cam) * .1;
+  const g = x.createLinearGradient(0, 0, 0, H);
+  const hh = hue(blocks.length);
+  g.addColorStop(0, `hsl(${hh},45%,18%)`); g.addColorStop(1, "#0f1226");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+
+  blocks.forEach(b => { const y = yOf(b.i); if (y < H + BH) block(b, y); });
+  if (alive) {
+    cur.x += cur.v;
+    if ((cur.v > 0 && cur.x + cur.w > W + 40) || (cur.v < 0 && cur.x < -40)) cur.v *= -1;
+    block(cur, yOf(cur.i));
+  }
+  falling = falling.filter(f => { f.vy += .6; f.y += f.vy; block(f, f.y, .8); return f.y < H + 50; });
+  if (flash > 0) {
+    const t = blocks[blocks.length - 1];
+    x.strokeStyle = `rgba(255,255,255,${flash})`; x.lineWidth = 3;
+    x.strokeRect(t.x - 4, yOf(t.i) - 4, t.w + 8, BH + 8); flash -= .05;
+    if (combo >= 2) { x.fillStyle = `rgba(255,209,102,${flash})`; x.font = "bold 22px system-ui"; x.textAlign = "center"; x.fillText("Perfect! x" + combo, W / 2, yOf(t.i) - 16); }
+  }
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) place(); });
+addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); place(); } });
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize(); start(); alive = false; bs.textContent = GB.best(); frame();
+  GB.intro({ id: "stack", title: "🧱 Stack Tower", hint: "Tap to drop the block. Land 3 perfect drops in a row and the block grows!", play: start });
+});
+</script>
+</body>
+</html>

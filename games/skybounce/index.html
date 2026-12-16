@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Sky Bounce</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🦘 <span id="sc">0</span></span><span>🪙 <span id="cn">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Sky Bounce — you bounce automatically. Hold left/right side of the screen (or arrow keys) to move.
+// Clouds: white = normal, blue = moving, grey = breaks, 🟢 spring = super jump.
+const c = document.getElementById("c");
+let W, H, x, PWID;
+let pl, plats, coins, parts, camY, topY, best, coinsGot, alive = false, dir = 0, keys = {}, last = 0;
+const JUMP = 900, SPRING = 1500, G = 1800, PR = 16;
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; PWID = Math.min(W, 480); });
+const OX = () => (W - PWID) / 2;
+
+function difficulty() { return Math.min(best / 6000, 1); }
+
+function addPlatform(y) {
+  const d = difficulty(), w = 74 - d * 18;
+  const r = Math.random();
+  const type = r < .12 + d * .18 ? "moving" : r < .22 + d * .22 ? "break" : "normal";
+  const p = { x: OX() + Math.random() * (PWID - w), y, w, type, vx: type === "moving" ? (Math.random() < .5 ? -1 : 1) * (60 + d * 100) : 0, broken: false, spring: type === "normal" && Math.random() < .08 };
+  plats.push(p);
+  if (Math.random() < .25) coins.push({ x: p.x + p.w / 2, y: y - 46, got: false });
+  return p;
+}
+
+function generate() {
+  while (topY > camY - 200) {
+    const gap = 62 + difficulty() * 70 + Math.random() * 30;
+    topY -= gap;
+    const p = addPlatform(topY);
+    // guarantee a reachable non-breaking platform: if a "break" was placed, add a safe one nearby
+    if (p.type === "break") addPlatform(topY - 20).type = "normal";
+  }
+  plats = plats.filter(p => p.y < camY + H + 60);
+  coins = coins.filter(k => k.y < camY + H + 60 && !k.got);
+}
+
+function start() {
+  plats = []; coins = []; parts = [];
+  camY = 0; best = 0; coinsGot = 0;
+  plats.push({ x: W / 2 - 50, y: H - 80, w: 100, type: "normal", vx: 0 });
+  topY = H - 80;
+  generate();
+  pl = { x: W / 2, y: H - 80 - PR, vx: 0, vy: -JUMP, startY: H - 80 };
+  alive = true; hud();
+}
+
+function revive() {
+  // a rescue cloud right under the player
+  const y = camY + H - 120;
+  plats.push({ x: Math.min(Math.max(pl.x - 50, OX()), OX() + PWID - 100), y, w: 100, type: "normal", vx: 0, spring: true });
+  pl.y = y - PR - 2; pl.vy = -SPRING; alive = true; GB.sfx("jump");
+}
+
+const score = () => Math.floor(best / 10) + coinsGot * 10;
+function hud() { sc.textContent = score(); cn.textContent = coinsGot; }
+
+function step(dt) {
+  const d = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0) || dir;
+  pl.vx += (d * 900 - pl.vx) * Math.min(1, dt * 8);
+  pl.x += pl.vx * dt;
+  // wrap around the play area
+  if (pl.x < OX() - PR) pl.x = OX() + PWID + PR;
+  if (pl.x > OX() + PWID + PR) pl.x = OX() - PR;
+  const prevY = pl.y;
+  pl.vy += G * dt; pl.y += pl.vy * dt;
+
+  for (const p of plats) {
+    if (p.type === "moving") { p.x += p.vx * dt; if (p.x < OX() || p.x + p.w > OX() + PWID) p.vx *= -1; }
+    if (p.broken) { p.y += 400 * dt; continue; }
+    // land only when falling and crossing the top of the platform
+    if (pl.vy > 0 && prevY + PR <= p.y + 2 && pl.y + PR >= p.y && pl.x > p.x - 8 && pl.x < p.x + p.w + 8) {
+      if (p.type === "break") {
+        p.broken = true; GB.sfx("bad");
+        for (let i = 0; i < 8; i++) parts.push({ x: p.x + Math.random() * p.w, y: p.y, vx: (Math.random() - .5) * 120, vy: Math.random() * 100, a: 1, col: "#adb5bd" });
+        continue;
+      }
+      const spring = p.spring && Math.abs(pl.x - (p.x + p.w / 2)) < 18;
+      pl.y = p.y - PR; pl.vy = spring ? -SPRING : -JUMP;
+      GB.sfx(spring ? "clear" : "jump"); GB.vibrate(spring ? 25 : 6);
+      for (let i = 0; i < 6; i++) parts.push({ x: pl.x, y: p.y, vx: (Math.random() - .5) * 160, vy: -Math.random() * 60, a: .8, col: "#ffffff" });
+    }
+  }
+  for (const k of coins) if (!k.got && Math.hypot(k.x - pl.x, k.y - pl.y) < 28) { k.got = true; coinsGot++; GB.sfx("coin"); }
+
+  // camera follows upwards only
+  if (pl.y < camY + H * .4) camY = pl.y - H * .4;
+  best = Math.max(best, pl.startY - pl.y);
+  generate(); hud();
+
+  if (pl.y - camY > H + 40) {
+    alive = false; GB.sfx("hit"); GB.vibrate(70);
+    setTimeout(() => GB.gameOver(score(), { restart: start, revive }), 400);
+  }
+}
+
+function cloud(px, py, w, col) {
+  x.fillStyle = col;
+  x.beginPath(); x.roundRect(px, py, w, 14, 7); x.fill();
+  x.beginPath(); x.arc(px + w * .3, py + 2, 10, 0, 7); x.arc(px + w * .6, py, 13, 0, 7); x.fill();
+}
+
+function draw(dt) {
+  // sky colour shifts with height: day → sunset → space
+  const h = Math.min((best || 0) / 12000, 1);
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `hsl(${205 - h * 160},${70 - h * 20}%,${62 - h * 50}%)`);
+  g.addColorStop(1, `hsl(${195 - h * 150},${75 - h * 20}%,${80 - h * 55}%)`);
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  if (!pl) return;
+  if (h > .5) { x.fillStyle = `rgba(255,255,255,${(h - .5) * 2})`; for (let i = 0; i < 60; i++) x.fillRect((i * 137) % W, ((i * 89 - camY * .05) % H + H) % H, 2, 2); }
+  // play-area edges on wide screens
+  if (W > PWID) { x.fillStyle = "#00000022"; x.fillRect(0, 0, OX(), H); x.fillRect(OX() + PWID, 0, OX(), H); }
+
+  x.save(); x.translate(0, -camY);
+  for (const p of plats) {
+    const col = p.type === "moving" ? "#a0d8ff" : p.type === "break" ? (p.broken ? "#868e9655" : "#ced4da") : "#ffffff";
+    cloud(p.x, p.y, p.w, col);
+    if (p.type === "break" && !p.broken) { x.strokeStyle = "#868e96"; x.lineWidth = 2; x.beginPath(); x.moveTo(p.x + p.w * .4, p.y); x.lineTo(p.x + p.w * .5, p.y + 8); x.lineTo(p.x + p.w * .45, p.y + 14); x.stroke(); }
+    if (p.spring) { x.fillStyle = "#2dc653"; x.beginPath(); x.roundRect(p.x + p.w / 2 - 12, p.y - 10, 24, 10, 4); x.fill(); x.fillStyle = "#b7efc5"; x.fillRect(p.x + p.w / 2 - 8, p.y - 8, 16, 3); }
+  }
+  x.font = "22px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+  for (const k of coins) if (!k.got) x.fillText("🪙", k.x, k.y + Math.sin((k.y + performance.now() / 4) / 40) * 3);
+  parts = parts.filter(q => {
+    q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 300 * dt; q.a -= dt * 2;
+    x.globalAlpha = Math.max(q.a, 0); x.fillStyle = q.col; x.beginPath(); x.arc(q.x, q.y, 3, 0, 7); x.fill(); x.globalAlpha = 1;
+    return q.a > 0;
+  });
+  // the player: a round, squishy hopper
+  const squash = Math.max(.75, Math.min(1.25, 1 - pl.vy / 4000));
+  x.save(); x.translate(pl.x, pl.y); x.scale(2 - squash, squash);
+  x.fillStyle = "#ff9e00"; x.beginPath(); x.arc(0, 0, PR, 0, 7); x.fill();
+  x.fillStyle = "#ffd166"; x.beginPath(); x.arc(-4, -5, PR * .45, 0, 7); x.fill();
+  const look = Math.max(-3, Math.min(3, pl.vx / 150));
+  x.fillStyle = "#fff"; x.beginPath(); x.arc(-5 + look, -3, 4.5, 0, 7); x.arc(5 + look, -3, 4.5, 0, 7); x.fill();
+  x.fillStyle = "#222"; x.beginPath(); x.arc(-5 + look * 1.4, -2, 2, 0, 7); x.arc(5 + look * 1.4, -2, 2, 0, 7); x.fill();
+  x.restore();
+  x.restore();
+  // height marker
+  x.fillStyle = "#ffffffcc"; x.font = "600 13px system-ui"; x.textAlign = "right"; x.fillText(Math.floor(best / 10) + " m", W - 14, 64);
+}
+
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((t - last) / 1000 || 0, .033); last = t;
+  if (alive) step(dt);
+  draw(dt);
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) dir = e.clientX < W / 2 ? -1 : 1; });
+addEventListener("pointermove", e => { if (dir && !GB.isUI(e)) dir = e.clientX < W / 2 ? -1 : 1; });
+addEventListener("pointerup", () => { dir = 0; });
+addEventListener("pointercancel", () => { dir = 0; });
+addEventListener("keydown", e => { keys[e.key] = true; if (e.key.startsWith("Arrow")) e.preventDefault(); });
+addEventListener("keyup", e => { keys[e.key] = false; });
+addEventListener("load", () => {
+  start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "skybounce", title: "🦘 Sky Bounce", hint: "Hold the left or right side of the screen to move. Green springs launch you high — grey clouds break!", play: start });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Neon Dash</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🏃 <span id="sc">0</span></span><span>💎 <span id="gm">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Neon Dash — auto-runner. Tap to jump, tap again in the air to double-jump.
+const c = document.getElementById("c");
+let W, H, GY, x;
+let p, obs, gems, parts, dist, speed, gemsGot, nextObs, alive = false, inv = 0, last = 0, shake = 0, hue = 300;
+const PS = 30;                                     // player size
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; GY = Math.round(H * .72); if (p && p.ground) p.y = GY - PS; });
+
+function start() {
+  p = { y: GY - PS, vy: 0, jumps: 0, ground: true, rot: 0 };
+  obs = []; gems = []; parts = [];
+  dist = 0; speed = 360; gemsGot = 0; nextObs = W * .9; inv = 0;
+  alive = true; hud();
+}
+
+function revive() {
+  obs = obs.filter(o => o.x < W * .2 - 60 || o.x > W * 1.3);
+  p.y = GY - PS; p.vy = 0; p.ground = true; p.jumps = 0;
+  inv = 1.5; alive = true;
+}
+
+const score = () => Math.floor(dist / 20) + gemsGot * 5;
+function hud() { sc.textContent = score(); gm.textContent = gemsGot; }
+
+function jump() {
+  if (!alive) return;
+  if (p.jumps >= 2) return;
+  p.vy = p.jumps === 0 ? -830 : -720;
+  p.jumps++; p.ground = false;
+  GB.sfx("jump");
+  for (let i = 0; i < 8; i++) parts.push({ x: W * .2 + PS / 2, y: p.y + PS, vx: (Math.random() - .5) * 200, vy: Math.random() * -80, a: 1, col: `hsl(${hue},100%,65%)` });
+}
+
+function addObstacle() {
+  const r = Math.random(), ox = W + 40;
+  const lvl = Math.min(dist / 4000, 1);                         // 0..1 difficulty
+  if (r < .45) {
+    const n = 1 + (Math.random() * (1 + lvl * 2) | 0);          // 1–3 spikes
+    obs.push({ type: "spike", x: ox, w: n * 26, h: 28 });
+  } else if (r < .7) {
+    const h = 40 + Math.random() * (30 + lvl * 50);              // tall block — may need a double jump
+    obs.push({ type: "block", x: ox, w: 34, h });
+  } else {
+    obs.push({ type: "saw", x: ox, w: 40, h: 40, yo: Math.random() < .5 ? 32 : 98, spin: 0 }); // low saw: jump it — high saw: stay on the ground
+  }
+  // gems: a little arc above the obstacle
+  if (Math.random() < .6) for (let i = 0; i < 3; i++) gems.push({ x: ox + 10 + i * 34, y: GY - 120 - Math.sin((i / 2) * Math.PI) * 40, got: false });
+  const gap = speed * (.55 + Math.random() * .6) + 140;
+  nextObs = gap;
+}
+
+function crash() {
+  alive = false; shake = 14; GB.sfx("hit"); GB.vibrate(80);
+  for (let i = 0; i < 30; i++) { const a = Math.random() * 6.28, s = 80 + Math.random() * 300; parts.push({ x: W * .2 + PS / 2, y: p.y + PS / 2, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 1, col: `hsl(${hue},100%,65%)` }); }
+  setTimeout(() => GB.gameOver(score(), { restart: start, revive }), 700);
+}
+
+function step(dt) {
+  speed = Math.min(360 + dist / 18, 720);
+  const dx = speed * dt;
+  dist += dx; inv -= dt;
+  hue = (300 + dist / 30) % 360;
+  // player
+  p.vy += 2600 * dt; p.y += p.vy * dt;
+  if (p.y >= GY - PS) { if (!p.ground) GB.sfx("tick"); p.y = GY - PS; p.vy = 0; p.ground = true; p.jumps = 0; }
+  p.rot = p.ground ? Math.round(p.rot / (Math.PI / 2)) * (Math.PI / 2) : p.rot + 9 * dt;
+  // world
+  nextObs -= dx;
+  if (nextObs <= 0) addObstacle();
+  obs.forEach(o => { o.x -= dx; if (o.spin !== undefined) o.spin += dt * 10; });
+  gems.forEach(g => g.x -= dx);
+  obs = obs.filter(o => o.x + o.w > -50);
+  gems = gems.filter(g => g.x > -30 && !g.got);
+  // collect gems
+  const px = W * .2;
+  for (const g of gems) if (Math.abs(g.x - (px + PS / 2)) < 26 && Math.abs(g.y - (p.y + PS / 2)) < 30) { g.got = true; gemsGot++; GB.sfx("coin"); }
+  hud();
+  if (inv > 0) return;
+  // collisions (slightly forgiving hitboxes)
+  const L = px + 4, R = px + PS - 4, T = p.y + 4, B = p.y + PS - 2;
+  for (const o of obs) {
+    if (o.type === "saw") {
+      const cx = o.x + 20, cy = GY - o.yo;
+      const nx = Math.max(L, Math.min(cx, R)), ny = Math.max(T, Math.min(cy, B));
+      if ((cx - nx) ** 2 + (cy - ny) ** 2 < 17 * 17) return crash();
+    } else {
+      const top = GY - o.h + (o.type === "spike" ? 10 : 0);
+      if (R > o.x + 4 && L < o.x + o.w - 4 && B > top) return crash();
+    }
+  }
+  // speed trail
+  if (Math.random() < .6) parts.push({ x: px, y: p.y + Math.random() * PS, vx: -speed * .4, vy: 0, a: .5, col: `hsl(${hue},100%,70%)` });
+}
+
+function glow(col, blur) { x.shadowColor = col; x.shadowBlur = blur; }
+
+function draw() {
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .87; if (shake < .4) shake = 0; }
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#0b0221"); bg.addColorStop(1, "#1d0a3a");
+  x.fillStyle = bg; x.fillRect(-20, -20, W + 40, H + 40);
+  const col = `hsl(${hue},100%,62%)`;
+  // distant skyline
+  x.fillStyle = "#ffffff08";
+  for (let i = 0; i < 14; i++) { const bx = ((i * 140 - (dist || 0) * .15) % (W + 200) + W + 200) % (W + 200) - 100, bh = 60 + (i * 53) % 140; x.fillRect(bx, GY - bh, 90, bh); }
+  // floor grid
+  x.strokeStyle = `hsla(${hue},100%,60%,.25)`; x.lineWidth = 1;
+  for (let i = 0; i < 8; i++) { const yy = GY + (i * i) * 4 + 4; x.beginPath(); x.moveTo(0, yy); x.lineTo(W, yy); x.stroke(); }
+  const off = (dist || 0) % 60;
+  for (let gx = -off; gx < W + 60; gx += 60) { x.beginPath(); x.moveTo(gx, GY); x.lineTo(W / 2 + (gx - W / 2) * 3, H); x.stroke(); }
+  glow(col, 16); x.strokeStyle = col; x.lineWidth = 3; x.beginPath(); x.moveTo(0, GY); x.lineTo(W, GY); x.stroke();
+
+  if (obs) for (const o of obs) {
+    if (o.type === "spike") {
+      glow("#ff006e", 14); x.fillStyle = "#ff006e";
+      for (let s = 0; s < o.w / 26; s++) { x.beginPath(); x.moveTo(o.x + s * 26, GY); x.lineTo(o.x + s * 26 + 13, GY - o.h); x.lineTo(o.x + s * 26 + 26, GY); x.fill(); }
+    } else if (o.type === "block") {
+      glow("#4cc9f0", 14); x.fillStyle = "#4cc9f0"; x.fillRect(o.x, GY - o.h, o.w, o.h);
+      x.fillStyle = "#0b0221"; x.fillRect(o.x + 5, GY - o.h + 5, o.w - 10, o.h - 10);
+    } else {
+      glow("#ffd60a", 16); x.save(); x.translate(o.x + 20, GY - o.yo); x.rotate(o.spin);
+      x.fillStyle = "#ffd60a"; x.beginPath();
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, rr = k % 2 ? 13 : 20; x.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      x.fill(); x.fillStyle = "#0b0221"; x.beginPath(); x.arc(0, 0, 6, 0, 7); x.fill(); x.restore();
+    }
+  }
+  if (gems) { glow("#80ffdb", 14); x.fillStyle = "#80ffdb"; for (const g of gems) { x.beginPath(); x.moveTo(g.x, g.y - 10); x.lineTo(g.x + 8, g.y); x.lineTo(g.x, g.y + 10); x.lineTo(g.x - 8, g.y); x.fill(); } }
+  x.shadowBlur = 0;
+  parts = (parts || []).filter(q => {
+    q.x += q.vx / 60; q.y += q.vy / 60; q.vy += 6; q.a -= .03;
+    x.globalAlpha = Math.max(q.a, 0); x.fillStyle = q.col; x.fillRect(q.x - 2, q.y - 2, 4, 4); x.globalAlpha = 1;
+    return q.a > 0;
+  });
+  if (p && (alive || inv > 0 || !parts.length)) {
+    x.save(); x.translate(W * .2 + PS / 2, p.y + PS / 2); x.rotate(p.rot);
+    if (inv > 0 && Math.floor(inv * 10) % 2) x.globalAlpha = .4;
+    glow(col, 22); x.fillStyle = col; x.fillRect(-PS / 2, -PS / 2, PS, PS);
+    x.shadowBlur = 0; x.fillStyle = "#0b0221"; x.fillRect(-PS / 2 + 6, -PS / 2 + 6, PS - 12, PS - 12);
+    x.fillStyle = col; x.fillRect(2, -6, 6, 6);
+    x.restore();
+  }
+  x.restore();
+}
+
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((t - last) / 1000 || 0, .033); last = t;
+  if (alive) step(dt);
+  draw();
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) jump(); });
+addEventListener("keydown", e => { if (e.code === "Space" || e.key === "ArrowUp") { e.preventDefault(); if (!e.repeat) jump(); } });
+addEventListener("load", () => {
+  start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "neondash", title: "🏃 Neon Dash", hint: "Tap to jump, tap again in the air to double-jump. Dodge spikes, walls and saws — grab 💎!", play: start });
+});
+</script>
+</body>
+</html>

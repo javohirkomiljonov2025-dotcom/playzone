@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Snake</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{display:block;margin:0 auto;border-radius:14px;background:#151a3a;box-shadow:0 0 0 2px #ffffff14}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🍎 <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<div id="wrap"><canvas id="c"></canvas></div>
+<script>
+const N = 18;                       // grid size
+const c = document.getElementById("c"), x = c.getContext("2d");
+let cell, snake, dir, nextDir, food, bonus, score, speed, timer, alive = false;
+
+function resize() {
+  const s = Math.min(innerWidth - 20, innerHeight - 80, 560);
+  cell = Math.floor(s / N);
+  const dpr = devicePixelRatio || 1;
+  c.style.width = c.style.height = cell * N + "px";
+  c.width = c.height = cell * N * dpr;
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function freeCell() {
+  let p;
+  do p = { x: Math.random() * N | 0, y: Math.random() * N | 0 };
+  while (snake.some(s => s.x === p.x && s.y === p.y));
+  return p;
+}
+
+function start() {
+  snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }];
+  dir = nextDir = { x: 1, y: 0 };
+  food = freeCell(); bonus = null;
+  score = 0; speed = 140; alive = true;
+  sc.textContent = 0; bs.textContent = GB.best();
+  clearTimeout(timer); tick();
+}
+
+function tick() {
+  if (!alive) return;
+  dir = nextDir;
+  const h = { x: (snake[0].x + dir.x + N) % N, y: (snake[0].y + dir.y + N) % N };
+  if (snake.some(s => s.x === h.x && s.y === h.y)) return die();
+  snake.unshift(h);
+  if (h.x === food.x && h.y === food.y) {
+    score += 1; food = freeCell(); speed = Math.max(60, speed - 3); GB.vibrate(15); GB.sfx("pop");
+    if (!bonus && Math.random() < .25) bonus = { ...freeCell(), t: 40 };
+  } else if (bonus && h.x === bonus.x && h.y === bonus.y) {
+    score += 5; bonus = null; GB.vibrate(30); GB.sfx("coin");
+  } else snake.pop();
+  if (bonus && --bonus.t <= 0) bonus = null;
+  sc.textContent = score;
+  draw();
+  timer = setTimeout(tick, speed);
+}
+
+function die() { alive = false; GB.vibrate(60); GB.sfx("hit"); draw(); GB.gameOver(score, { restart: start, revive }); }
+
+// Continue after a rewarded ad: keep the score, respawn a short snake in a free spot
+function revive() {
+  snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }];
+  dir = nextDir = { x: 1, y: 0 };
+  if (snake.some(s => s.x === food.x && s.y === food.y)) food = freeCell();
+  alive = true; clearTimeout(timer); timer = setTimeout(tick, 400); draw();
+}
+
+function draw() {
+  if (!snake) return;
+  const W = cell * N;
+  x.clearRect(0, 0, W, W);
+  x.fillStyle = "#ffffff06";
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if ((i + j) % 2) x.fillRect(i * cell, j * cell, cell, cell);
+  const dot = (p, col, r) => { x.fillStyle = col; x.beginPath(); x.arc(p.x * cell + cell / 2, p.y * cell + cell / 2, cell * r, 0, 7); x.fill(); };
+  dot(food, "#ef476f", .38);
+  if (bonus) dot(bonus, bonus.t % 4 < 2 ? "#ffd166" : "#ffb703", .45);
+  snake.forEach((s, i) => {
+    x.fillStyle = `hsl(${150 + i * 2},70%,${alive ? 55 - Math.min(i, 20) : 35}%)`;
+    const p = i ? 2 : 1;
+    x.beginPath(); x.roundRect(s.x * cell + p, s.y * cell + p, cell - p * 2, cell - p * 2, cell * .3); x.fill();
+  });
+  const h = snake[0];               // eyes
+  x.fillStyle = "#0f1226";
+  [-1, 1].forEach(side => {
+    const ex = dir.x * .15 - dir.y * .18 * side, ey = dir.y * .15 + dir.x * .18 * side;
+    x.beginPath(); x.arc(h.x * cell + cell / 2 + ex * cell, h.y * cell + cell / 2 + ey * cell, cell * .08, 0, 7); x.fill();
+  });
+}
+
+function turn(dx, dy) { if (alive && (dx !== -dir.x || dy !== -dir.y)) nextDir = { x: dx, y: dy }; }
+addEventListener("keydown", e => {
+  const k = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] }[e.key];
+  if (k) { e.preventDefault(); turn(...k); }
+});
+let t0;
+addEventListener("touchstart", e => { t0 = e.touches[0]; }, { passive: true });
+addEventListener("touchmove", e => {
+  if (!t0) return;
+  const t = e.touches[0], dx = t.clientX - t0.clientX, dy = t.clientY - t0.clientY;
+  if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
+  Math.abs(dx) > Math.abs(dy) ? turn(Math.sign(dx), 0) : turn(0, Math.sign(dy));
+  t0 = t;
+}, { passive: true });
+
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  snake = [{ x: 8, y: 9 }, { x: 7, y: 9 }, { x: 6, y: 9 }]; dir = { x: 1, y: 0 }; food = { x: 12, y: 9 };
+  bs.textContent = GB.best(); resize();
+  GB.intro({ id: "snake", title: "🐍 Snake", hint: "Swipe or use the arrow keys. Golden fruit = +5!", play: start });
+});
+</script>
+</body>
+</html>

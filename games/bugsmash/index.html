@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Bug Smash</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🐛 <span id="sc">0</span></span><span>⏱ <span id="tm">40</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Bug Smash — tap bugs as they pop out of the holes. Don't tap the bees (−5 seconds)!
+const c = document.getElementById("c");
+let W, H, x, holes = [], score, timeLeft, combo, alive = false, t = 0, nextSpawn = 0, fx = [], last = 0, shake = 0;
+const KINDS = {
+  bug:    { emoji: "🐛", pts: 1, up: 1.15, w: 60 },
+  beetle: { emoji: "🪲", pts: 2, up: .8,  w: 25 },
+  golden: { emoji: "🦗", pts: 5, up: .6,  w: 7 },
+  bee:    { emoji: "🐝", pts: 0, up: 1.2, w: 18 },
+};
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; layout(); });
+
+function layout() {
+  const cols = 3, rows = W > H ? 3 : 4;
+  const areaW = Math.min(W - 30, 520), areaH = H - 150;
+  const cw = areaW / cols, ch = areaH / rows;
+  const old = holes;
+  holes = [];
+  for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+    const i = r * cols + k;
+    holes.push({ x: (W - areaW) / 2 + cw * (k + .5), y: 110 + ch * (r + .62), r: Math.min(cw, ch) * .36, mob: old[i] ? old[i].mob : null });
+  }
+}
+
+function pickKind() {
+  const pool = Object.entries(KINDS);
+  let n = Math.random() * pool.reduce((s, [, k]) => s + k.w, 0);
+  for (const [name, k] of pool) { if ((n -= k.w) < 0) return name; }
+  return "bug";
+}
+
+function spawn() {
+  const free = holes.filter(h => !h.mob);
+  if (!free.length) return;
+  const h = free[Math.random() * free.length | 0];
+  const kind = pickKind(), k = KINDS[kind];
+  const speedUp = Math.max(.55, 1 - t / 90);
+  h.mob = { kind, age: 0, up: k.up * speedUp, hit: false };
+}
+
+function start() {
+  score = 0; timeLeft = 40; combo = 0; t = 0; nextSpawn = 0; fx = [];
+  holes.forEach(h => h.mob = null);
+  alive = true; hud();
+}
+
+function revive() { timeLeft = 15; holes.forEach(h => h.mob = null); alive = true; hud(); }
+
+function hud() { sc.textContent = score; tm.textContent = Math.ceil(Math.max(timeLeft, 0)); }
+
+function floatText(px, py, txt, col) { fx.push({ x: px, y: py, txt, col, a: 1 }); }
+
+function smash(px, py) {
+  if (!alive) return;
+  for (const h of holes) {
+    const m = h.mob;
+    if (!m || m.hit) continue;
+    const rise = riseOf(m);
+    if (rise < .3) continue;
+    const my = h.y - h.r * .9 * rise;
+    if (Math.hypot(px - h.x, py - my) > h.r * 1.15) continue;
+    m.hit = true; m.age = Math.max(m.age, m.up);           // start hiding immediately
+    if (m.kind === "bee") {
+      timeLeft -= 5; combo = 0; shake = 10;
+      GB.sfx("bad"); GB.vibrate(80);
+      floatText(h.x, my - 30, "−5s", "#ff6b6b");
+    } else {
+      combo++;
+      const mult = 1 + Math.floor(combo / 5);
+      const pts = KINDS[m.kind].pts * mult;
+      score += pts;
+      GB.sfx(m.kind === "golden" ? "coin" : "pop"); GB.vibrate(12);
+      floatText(h.x, my - 30, "+" + pts + (mult > 1 ? ` x${mult}` : ""), m.kind === "golden" ? "#ffd166" : "#fff");
+      fx.push({ x: h.x, y: my, boom: true, a: 1 });
+    }
+    hud();
+    return;
+  }
+}
+
+// 0 → 1 rising, stays up, then 1 → 0 hiding
+function riseOf(m) {
+  const inT = .15, outT = .18;
+  if (m.age < inT) return m.age / inT;
+  if (m.age < m.up) return 1;
+  return Math.max(0, 1 - (m.age - m.up) / outT);
+}
+
+function step(dt) {
+  t += dt; timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; hud(); alive = false; setTimeout(() => GB.gameOver(score, { restart: start, revive }), 400); return; }
+  if (t >= nextSpawn) { spawn(); if (t > 10 && Math.random() < .35) spawn(); nextSpawn = t + Math.max(.32, .85 - t / 60); }
+  for (const h of holes) {
+    const m = h.mob; if (!m) continue;
+    m.age += dt;
+    if (m.age > m.up + .18) {
+      if (!m.hit && m.kind !== "bee") combo = 0;          // a bug got away
+      h.mob = null;
+    }
+  }
+  hud();
+}
+
+function draw() {
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .85; if (shake < .4) shake = 0; }
+  const g = x.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, "#2d6a4f"); g.addColorStop(1, "#1b4332");
+  x.fillStyle = g; x.fillRect(-20, -20, W + 40, H + 40);
+  // grass tufts
+  x.fillStyle = "#40916c40";
+  for (let i = 0; i < 40; i++) { const gx = (i * 97) % W, gy = 80 + (i * 61) % (H - 80); x.beginPath(); x.ellipse(gx, gy, 14, 4, 0, 0, 7); x.fill(); }
+
+  // time bar
+  x.fillStyle = "#ffffff20"; x.beginPath(); x.roundRect(16, 56, W - 32, 8, 4); x.fill();
+  x.fillStyle = timeLeft < 8 ? "#ef476f" : "#ffd166";
+  x.beginPath(); x.roundRect(16, 56, (W - 32) * Math.min(1, Math.max(0, timeLeft) / 40), 8, 4); x.fill();
+
+  x.textAlign = "center"; x.textBaseline = "middle";
+  for (const h of holes) {
+    // hole
+    x.fillStyle = "#6f4518"; x.beginPath(); x.ellipse(h.x, h.y + 4, h.r * 1.08, h.r * .42, 0, 0, 7); x.fill();
+    x.fillStyle = "#1a0f05"; x.beginPath(); x.ellipse(h.x, h.y, h.r, h.r * .36, 0, 0, 7); x.fill();
+    const m = h.mob;
+    if (m) {
+      const rise = riseOf(m), my = h.y - h.r * .9 * rise;
+      x.save();
+      x.beginPath(); x.rect(h.x - h.r * 1.5, h.y - h.r * 3, h.r * 3, h.r * 3); x.clip();   // hide below ground
+      x.font = `${h.r * 1.35}px system-ui`;
+      if (m.hit) { x.globalAlpha = .5; x.translate(h.x, my + 6); x.scale(1.25, .6); x.fillText(KINDS[m.kind].emoji, 0, 0); }
+      else {
+        if (m.kind === "golden") { x.shadowColor = "#ffd166"; x.shadowBlur = 20; }
+        x.fillText(KINDS[m.kind].emoji, h.x, my + Math.sin(m.age * 20) * 1.5);
+      }
+      x.restore();
+    }
+    // front lip of the hole
+    x.fillStyle = "#6f4518"; x.beginPath(); x.ellipse(h.x, h.y + 6, h.r * 1.08, h.r * .3, 0, 0, Math.PI); x.fill();
+  }
+  fx = fx.filter(f => {
+    f.a -= .025;
+    x.globalAlpha = Math.max(f.a, 0);
+    if (f.boom) { x.font = `${40 + (1 - f.a) * 30}px system-ui`; x.fillText("💥", f.x, f.y); }
+    else { f.y -= 1; x.font = "bold 22px system-ui"; x.fillStyle = f.col; x.fillText(f.txt, f.x, f.y); }
+    x.globalAlpha = 1;
+    return f.a > 0;
+  });
+  if (combo >= 5 && alive) { x.fillStyle = "#ffd166"; x.font = "bold 20px system-ui"; x.fillText(`🔥 Combo ${combo}`, W / 2, H - 30); }
+  x.restore();
+}
+
+function frame(tm) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((tm - last) / 1000 || 0, .05); last = tm;
+  if (alive) step(dt);
+  draw();
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) smash(e.clientX, e.clientY); });
+addEventListener("load", () => {
+  score = 0; timeLeft = 40; combo = 0; hud(); requestAnimationFrame(frame);
+  GB.intro({ id: "bugsmash", title: "🐛 Bug Smash", hint: "Tap the bugs as they pop up. 🦗 = +5! Every 5 hits in a row multiplies points. Don't tap the 🐝 (−5 s)!", play: start });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Paper Glide</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>✈️ <span id="sc">0</span></span><span>⭐ <span id="st">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Paper Glide — hold to climb, release to dive. Stay inside the cave, grab stars.
+const c = document.getElementById("c");
+let W, H, x;
+const SEG = 14;                                   // cave resolution in px
+let segs, base, dist, speed, plane, holding = false, alive = false, stars, pillars, trail, coins, inv = 0, last = 0;
+let center, drift, shake = 0;
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; });
+
+const gapNow = () => Math.max(H * .30, H * .62 - dist / 45);
+
+function addSeg() {
+  // smooth random walk for the cave centre
+  drift += (Math.random() - .5) * .9;
+  drift = Math.max(-3.2, Math.min(3.2, drift)) * .97;
+  const gap = gapNow();
+  center = Math.max(70 + gap / 2, Math.min(H - 20 - gap / 2, center + drift));
+  const i = base + segs.length;
+  segs.push({ top: center - gap / 2, bot: center + gap / 2 });
+  // stars and pillars appear inside the gap
+  if (i % 22 === 0 && Math.random() < .7) stars.push({ wx: i * SEG, y: center + (Math.random() - .5) * gap * .5, got: false });
+  if (dist > 600 && i % 37 === 0 && Math.random() < Math.min(.25 + dist / 20000, .7)) {
+    const h = gap * (.25 + Math.random() * .2), fromTop = Math.random() < .5;
+    pillars.push({ wx: i * SEG, w: 26, y: fromTop ? center - gap / 2 : center + gap / 2 - h, h });
+  }
+}
+
+function segAt(wx) { return segs[Math.floor(wx / SEG) - base]; }
+
+function start() {
+  segs = []; stars = []; pillars = []; trail = [];
+  base = 0; dist = 0; speed = 230; coins = 0; drift = 0; center = H / 2; inv = 0;
+  while (segs.length * SEG < W + 200) addSeg();
+  plane = { y: H / 2, vy: 0 };
+  holding = false; alive = true; hud();
+}
+
+function revive() {
+  // remove obstacles just ahead and drop the plane into the middle of the cave
+  const px = dist + W * .25;
+  pillars = pillars.filter(p => p.wx < px - 40 || p.wx > px + W * .6);
+  const s = segAt(px);
+  plane.y = s ? (s.top + s.bot) / 2 : H / 2; plane.vy = 0;
+  inv = 2; alive = true;
+}
+
+const score = () => Math.floor(dist / 25) + coins * 5;
+function hud() { sc.textContent = score(); st.textContent = coins; }
+
+function crash() {
+  alive = false; shake = 14; GB.sfx("hit"); GB.vibrate(70);
+  for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28, s = 50 + Math.random() * 200; trail.push({ x: W * .25, y: plane.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 1, boom: true }); }
+  setTimeout(() => GB.gameOver(score(), { restart: start, revive }), 700);
+}
+
+function step(dt) {
+  speed = Math.min(230 + dist / 40, 480);
+  dist += speed * dt;
+  inv -= dt;
+  // physics
+  plane.vy += (holding ? -1500 : 1250) * dt;
+  plane.vy = Math.max(-430, Math.min(430, plane.vy));
+  plane.y += plane.vy * dt;
+  // extend the cave
+  while ((base + segs.length) * SEG < dist + W + 100) addSeg();
+  while ((base + 1) * SEG < dist - 50) { segs.shift(); base++; }
+  stars = stars.filter(s => s.wx > dist - 50);
+  pillars = pillars.filter(p => p.wx > dist - 80);
+
+  const px = dist + W * .25;
+  // stars
+  for (const s of stars) if (!s.got && Math.abs(s.wx - px) < 22 && Math.abs(s.y - plane.y) < 24) { s.got = true; coins++; GB.sfx("coin"); GB.vibrate(10); }
+  hud();
+  // trail
+  trail.push({ x: W * .25 - 14, y: plane.y, vx: -speed * .3, vy: 0, a: .6 });
+  if (inv > 0) return;
+  // collisions: check the nose and tail of the plane
+  for (const ox of [-12, 0, 14]) {
+    const s = segAt(px + ox);
+    if (s && (plane.y - 6 < s.top || plane.y + 6 > s.bot)) return crash();
+  }
+  for (const p of pillars) if (px + 14 > p.wx && px - 12 < p.wx + p.w && plane.y + 6 > p.y && plane.y - 6 < p.y + p.h) return crash();
+}
+
+function draw() {
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .88; if (shake < .4) shake = 0; }
+  const sky = x.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0b3d63"); sky.addColorStop(1, "#06223a");
+  x.fillStyle = sky; x.fillRect(-20, -20, W + 40, H + 40);
+  if (!segs) { x.restore(); return; }
+
+  // cave walls
+  const rock = x.createLinearGradient(0, 0, 0, H);
+  rock.addColorStop(0, "#14395c"); rock.addColorStop(1, "#0a1e33");
+  x.fillStyle = rock;
+  x.beginPath(); x.moveTo(-20, -20);
+  segs.forEach((s, i) => x.lineTo((base + i) * SEG - dist, s.top));
+  x.lineTo(W + 20, -20); x.closePath(); x.fill();
+  x.beginPath(); x.moveTo(-20, H + 20);
+  segs.forEach((s, i) => x.lineTo((base + i) * SEG - dist, s.bot));
+  x.lineTo(W + 20, H + 20); x.closePath(); x.fill();
+  // glowing edges
+  x.strokeStyle = "#48cae4"; x.lineWidth = 3; x.shadowColor = "#48cae4"; x.shadowBlur = 10;
+  for (const k of ["top", "bot"]) { x.beginPath(); segs.forEach((s, i) => x.lineTo((base + i) * SEG - dist, s[k])); x.stroke(); }
+  x.shadowBlur = 0;
+
+  // pillars
+  for (const p of pillars) {
+    const sx = p.wx - dist;
+    x.fillStyle = "#ff6b6b"; x.beginPath(); x.roundRect(sx, p.y, p.w, p.h, 6); x.fill();
+    x.fillStyle = "#ffffff30"; x.fillRect(sx + 4, p.y + 4, 5, p.h - 8);
+  }
+  // stars
+  x.font = "22px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+  for (const s of stars) if (!s.got) x.fillText("⭐", s.wx - dist, s.y + Math.sin((s.wx + dist) / 60) * 4);
+
+  // trail & explosion
+  trail = trail.filter(t => {
+    t.x += t.vx / 60; t.y += t.vy / 60; t.a -= t.boom ? .02 : .04;
+    x.globalAlpha = Math.max(t.a, 0); x.fillStyle = t.boom ? "#ffd166" : "#ffffff";
+    x.beginPath(); x.arc(t.x, t.y, t.boom ? 3 : 2, 0, 7); x.fill(); x.globalAlpha = 1;
+    return t.a > 0;
+  });
+
+  // paper plane
+  if (alive || inv > 0 || !trail.some(t => t.boom)) {
+    x.save(); x.translate(W * .25, plane.y); x.rotate(plane.vy / 900);
+    if (inv > 0 && Math.floor(inv * 10) % 2) x.globalAlpha = .4;
+    x.fillStyle = "#ffffff";
+    x.beginPath(); x.moveTo(18, 0); x.lineTo(-14, -10); x.lineTo(-8, 0); x.lineTo(-14, 10); x.closePath(); x.fill();
+    x.fillStyle = "#cfe8ff"; x.beginPath(); x.moveTo(18, 0); x.lineTo(-8, 0); x.lineTo(-14, 10); x.closePath(); x.fill();
+    x.restore();
+  }
+  x.restore();
+}
+
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((t - last) / 1000 || 0, .033); last = t;
+  if (alive) step(dt);
+  draw();
+}
+
+const down = e => { if (!GB.isUI(e)) holding = true; };
+addEventListener("pointerdown", down);
+addEventListener("pointerup", () => { holding = false; });
+addEventListener("pointercancel", () => { holding = false; });
+addEventListener("keydown", e => { if (e.code === "Space" || e.key === "ArrowUp") { e.preventDefault(); holding = true; } });
+addEventListener("keyup", e => { if (e.code === "Space" || e.key === "ArrowUp") holding = false; });
+addEventListener("load", () => {
+  start(); alive = false; requestAnimationFrame(frame);
+  GB.intro({ id: "paperglide", title: "✈️ Paper Glide", hint: "Hold the screen (or Space) to climb, let go to dive. Collect ⭐ for bonus points!", play: start });
+});
+</script>
+</body>
+</html>

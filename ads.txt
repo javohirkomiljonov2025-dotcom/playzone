@@ -1,0 +1,3 @@
+# ads.txt — authorises ad networks to sell ads on your domain.
+# Replace with the line your ad network gives you, e.g. for Google AdSense:
+# google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

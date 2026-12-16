@@ -1,0 +1,143 @@
+// Ad layer: banner, interstitial (between games), rewarded (to continue a run).
+// Every network is wrapped in the same interface:
+//   ADS.banner(el)        — renders a banner into an element
+//   ADS.afterGame()       — Promise, shows an interstitial every N games
+//   ADS.rewarded()        — Promise<boolean>, true if the ad was watched to the end
+(function () {
+  const C = (window.SITE_CONFIG || {}).ads || { provider: "none" };
+  const inTelegram = !!(window.Telegram && Telegram.WebApp && Telegram.WebApp.initData);
+  const provider = (inTelegram && C.telegramProvider) || C.provider || "none";
+
+  function loadScript(src, attrs = {}) {
+    return new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = src; s.async = true;
+      Object.entries(attrs).forEach(([k, v]) => s.setAttribute(k, v));
+      s.onload = ok; s.onerror = fail;
+      document.head.appendChild(s);
+    });
+  }
+
+  // ---------------------------------------------------------- demo (placeholders)
+  function demoModal(text, seconds) {
+    return new Promise((done) => {
+      const m = document.createElement("div");
+      m.style.cssText = "position:fixed;inset:0;z-index:99;background:#000d;display:flex;align-items:center;justify-content:center;color:#fff;font:600 18px system-ui;flex-direction:column;gap:14px";
+      m.innerHTML = `<div style="width:min(80vw,320px);height:260px;border:2px dashed #fff6;border-radius:16px;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px"><div>${text}</div></div><div id="ad-t"></div>`;
+      document.body.appendChild(m);
+      let s = seconds;
+      const t = m.querySelector("#ad-t");
+      const iv = setInterval(() => {
+        t.textContent = s > 0 ? `Close in ${s}` : "";
+        if (s-- <= 0) {
+          clearInterval(iv);
+          t.innerHTML = '<button style="padding:10px 26px;border-radius:12px;border:0;font:700 16px system-ui">✕ Close</button>';
+          t.firstChild.onclick = () => { m.remove(); done(true); };
+        }
+      }, 1000);
+    });
+  }
+
+  const providers = {
+    none: { banner() {}, interstitial: async () => {}, rewarded: async () => true, hasRewarded: false },
+
+    demo: {
+      banner(el) {
+        el.innerHTML = '<div style="height:60px;border:2px dashed #ffffff40;border-radius:10px;display:flex;align-items:center;justify-content:center;opacity:.6;font-size:13px">📢 Banner ad slot (demo)</div>';
+      },
+      interstitial: () => demoModal("📢 Full-screen ad<br><small>(demo mode)</small>", 3),
+      rewarded: () => demoModal("🎁 Rewarded ad<br><small>(demo mode)</small>", 5),
+      hasRewarded: true,
+    },
+
+    // ---------------------------------------------------- Google AdSense
+    adsense: (() => {
+      const a = C.adsense || {};
+      let ready = null;
+      function init() {
+        if (ready) return ready;
+        const attrs = { crossorigin: "anonymous" };
+        if (a.testMode) attrs["data-adbreak-test"] = "on";
+        ready = loadScript(`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${a.client}`, attrs)
+          .then(() => {
+            window.adsbygoogle = window.adsbygoogle || [];
+            window.adBreak = window.adConfig = function (o) { adsbygoogle.push(o); };
+            adConfig({ preloadAdBreaks: "on", sound: "on" });
+          })
+          .catch(() => {});
+        return ready;
+      }
+      return {
+        banner(el) {
+          init();
+          el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${a.client}" data-ad-slot="${a.bannerSlot}" data-ad-format="horizontal" data-full-width-responsive="true"></ins>`;
+          try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+        },
+        interstitial: () => init().then(() => new Promise((done) => {
+          if (!window.adBreak) return done();
+          adBreak({ type: "next", name: "between-games", afterAd: done, adBreakDone: done });
+        })),
+        rewarded: () => init().then(() => new Promise((done) => {
+          if (!window.adBreak) return done(false);
+          let got = false;
+          adBreak({
+            type: "reward", name: "continue",
+            beforeReward: (show) => show(),
+            adViewed: () => { got = true; },
+            adDismissed: () => {},
+            adBreakDone: () => done(got),
+          });
+        })),
+        hasRewarded: true,
+      };
+    })(),
+
+    // ---------------------------------------------------- Adsgram (Telegram)
+    adsgram: (() => {
+      const a = C.adsgram || {};
+      const sdk = () => window.Adsgram ? Promise.resolve() : loadScript("https://sad.adsgram.ai/js/sad.min.js");
+      const show = (blockId) => sdk()
+        .then(() => window.Adsgram.init({ blockId }).show())
+        .then(() => true)
+        .catch(() => false);
+      return {
+        banner() {},  // Adsgram has no banners — full-screen only
+        interstitial: () => a.interstitialBlockId ? show(a.interstitialBlockId) : Promise.resolve(),
+        rewarded: () => a.rewardedBlockId ? show(a.rewardedBlockId) : Promise.resolve(false),
+        hasRewarded: !!a.rewardedBlockId,
+      };
+    })(),
+
+    // ---------------------------------------------------- Monetag
+    monetag: (() => {
+      const a = C.monetag || {};
+      let ready = null;
+      const init = () => ready || (ready = loadScript("https://libtl.com/sdk.js", { "data-zone": a.zoneId, "data-sdk": a.sdkFunc }).catch(() => {}));
+      const fn = () => window[a.sdkFunc];
+      return {
+        banner() {},
+        interstitial: () => init().then(() => fn() ? fn()({ type: "inApp", inAppSettings: { frequency: 1, capping: 0.1, interval: 30, timeout: 5, everyPage: false } }) : null).catch(() => {}),
+        rewarded: () => init().then(() => fn() ? fn()().then(() => true) : false).catch(() => false),
+        hasRewarded: !!a.sdkFunc,
+      };
+    })(),
+  };
+
+  const P = providers[provider] || providers.none;
+  let games = +(sessionStorage.getItem("games-played") || 0);
+
+  window.ADS = {
+    provider,
+    banner: (el) => { try { P.banner(el); } catch (e) {} },
+    hasRewarded: () => C.rewarded !== false && P.hasRewarded,
+    rewarded: () => P.rewarded().catch(() => false),
+    // Called after every game; shows an interstitial every N games
+    async afterGame() {
+      games++;
+      sessionStorage.setItem("games-played", games);
+      if (games % (C.interstitialEvery || 3) === 0) {
+        try { await P.interstitial(); } catch (e) {}
+      }
+    },
+  };
+})();

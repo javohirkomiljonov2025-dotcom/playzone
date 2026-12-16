@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Quick Tap</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>⚡ <span id="sc">0</span></span><span id="lv">❤️❤️❤️</span></div>
+<canvas id="c"></canvas>
+<script>
+// Circles appear and slowly shrink. Tap them before they vanish!
+// Don't tap the red bombs. The smaller the circle when tapped, the more points.
+const c = document.getElementById("c"), x = c.getContext("2d");
+let W, H, dots, parts, score, lives, t, nextAt, alive = false, last = 0, shake = 0;
+
+function resize() {
+  const dpr = devicePixelRatio || 1;
+  W = innerWidth; H = innerHeight;
+  c.width = W * dpr; c.height = H * dpr; c.style.width = W + "px"; c.style.height = H + "px";
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function start() {
+  dots = []; parts = []; score = 0; lives = 3; t = 0; nextAt = 0; alive = true;
+  hud();
+}
+
+function hud() { sc.textContent = score; lv.textContent = "❤️".repeat(Math.max(lives, 0)) + "🖤".repeat(3 - Math.max(lives, 0)); }
+
+function spawn() {
+  const R = Math.min(W, H) * .09 + 14;
+  const bomb = t > 8 && Math.random() < Math.min(.12 + t / 300, .28);
+  const life = Math.max(1.1, 2.6 - t / 40);               // gets faster over time
+  dots.push({
+    x: R + Math.random() * (W - 2 * R), y: 70 + R + Math.random() * (H - 2 * R - 90),
+    R, age: 0, life, bomb, hue: Math.random() * 360,
+  });
+}
+
+function burst(px, py, col, n = 14) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 7, s = 2 + Math.random() * 5;
+    parts.push({ x: px, y: py, vx: Math.cos(a) * s, vy: Math.sin(a) * s, a: 1, col });
+  }
+}
+
+function hurt() { lives--; shake = 12; GB.vibrate(80); hud(); if (lives <= 0) { alive = false; setTimeout(() => GB.gameOver(score, { restart: start, revive }), 500); } }
+
+// Continue after a rewarded ad: one extra life, board cleared
+function revive() { dots = []; lives = 1; nextAt = t + .6; alive = true; hud(); }
+
+function tap(px, py) {
+  if (!alive) return;
+  for (let i = dots.length - 1; i >= 0; i--) {
+    const d = dots[i], r = d.R * (1 - d.age / d.life);
+    if (Math.hypot(px - d.x, py - d.y) <= Math.max(r, 18) + 6) {
+      dots.splice(i, 1);
+      if (d.bomb) { burst(d.x, d.y, "#ff3b3b", 26); GB.sfx("hit"); hurt(); return; }
+      const pts = 1 + Math.floor(d.age / d.life * 3);           // 1..3 points
+      score += pts; hud(); GB.vibrate(10); GB.sfx("pop");
+      burst(d.x, d.y, `hsl(${d.hue},85%,65%)`);
+      parts.push({ x: d.x, y: d.y, vx: 0, vy: -1.2, a: 1, txt: "+" + pts });
+      return;
+    }
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - last) / 1000 || 0, .05); last = now;
+  x.save();
+  if (shake > 0) { x.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); shake *= .85; if (shake < .5) shake = 0; }
+  x.fillStyle = "#0f1226"; x.fillRect(-20, -20, W + 40, H + 40);
+
+  if (alive) {
+    t += dt;
+    if (t >= nextAt) { spawn(); nextAt = t + Math.max(.35, 1 - t / 60); }
+    for (let i = dots.length - 1; i >= 0; i--) {
+      const d = dots[i]; d.age += dt;
+      if (d.age >= d.life) { dots.splice(i, 1); if (!d.bomb) hurt(); }
+    }
+  }
+  (dots || []).forEach(d => {
+    const k = 1 - d.age / d.life, r = d.R * Math.max(k, 0);
+    x.strokeStyle = d.bomb ? "#ff3b3b55" : `hsla(${d.hue},85%,65%,.35)`; x.lineWidth = 2;
+    x.beginPath(); x.arc(d.x, d.y, d.R, 0, 7); x.stroke();
+    x.fillStyle = d.bomb ? "#ff3b3b" : `hsl(${d.hue},85%,60%)`;
+    x.beginPath(); x.arc(d.x, d.y, r, 0, 7); x.fill();
+    if (d.bomb) { x.fillStyle = "#fff"; x.font = `bold ${Math.max(r, 10)}px system-ui`; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("✕", d.x, d.y + 1); }
+  });
+  parts = (parts || []).filter(p => {
+    p.x += p.vx; p.y += p.vy; p.vy += p.txt ? 0 : .15; p.a -= .025;
+    x.globalAlpha = Math.max(p.a, 0);
+    if (p.txt) { x.fillStyle = "#ffd166"; x.font = "bold 24px system-ui"; x.textAlign = "center"; x.fillText(p.txt, p.x, p.y - 20); }
+    else { x.fillStyle = p.col; x.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    x.globalAlpha = 1; return p.a > 0;
+  });
+  x.restore();
+}
+
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) tap(e.clientX, e.clientY); });
+addEventListener("resize", resize);
+addEventListener("load", () => {
+  resize(); dots = []; parts = []; requestAnimationFrame(frame);
+  GB.intro({ id: "quicktap", title: "⚡ Quick Tap", hint: "Tap the colored circles before they vanish. Avoid the red ✕ bombs! Late taps score more.", play: start });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Echo Pads</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>
+  body{background:radial-gradient(circle at 50% 40%,#1e1b4b,#0b0a1f 75%)}
+  #app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:70px 16px 24px}
+  #msg{font:800 22px system-ui;min-height:30px;text-align:center}
+  #sub{opacity:.6;font-size:14px;min-height:18px;margin-top:-14px}
+  #pads{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;width:min(86vw,62vh,400px);aspect-ratio:1}
+  #pads.six{grid-template-columns:repeat(3,1fr);aspect-ratio:3/2}
+  .pad{border:0;border-radius:26px;cursor:pointer;opacity:.38;transition:opacity .1s,transform .1s,box-shadow .1s;box-shadow:inset 0 -8px 0 #0004}
+  .pad.on{opacity:1;transform:scale(1.04);box-shadow:0 0 40px currentColor,inset 0 -8px 0 #0003}
+  .pad:active{transform:scale(.97)}
+  #dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:90vw;min-height:12px}
+  #dots i{width:10px;height:10px;border-radius:50%;background:#ffffff30}
+  #dots i.ok{background:#06d6a0}
+</style>
+</head>
+<body>
+<div id="gb-hud"><span>🎵 <span id="sc">0</span></span><span>🏆 <span id="bs">0</span></span></div>
+<div id="app">
+  <div id="msg">Watch…</div>
+  <div id="sub"></div>
+  <div id="pads"></div>
+  <div id="dots"></div>
+</div>
+<script>
+// Echo Pads — watch and listen to the pattern, then play it back.
+// Each round adds one more note. From round 8 two extra pads join in and it speeds up.
+const PADS = [
+  { col: "#ef476f", f: 329.6 }, { col: "#06d6a0", f: 392.0 }, { col: "#4cc9f0", f: 493.9 }, { col: "#ffd166", f: 587.3 },
+  { col: "#9b5de5", f: 659.3 }, { col: "#ff8c42", f: 784.0 },
+];
+let seq, pos, score, alive = false, playing = false, count = 4, timers = [];
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(r => timers.push(setTimeout(r, ms)));
+
+function build(n) {
+  count = n;
+  $("pads").className = n === 6 ? "six" : "";
+  $("pads").innerHTML = PADS.slice(0, n).map((p, i) => `<button class="pad" data-i="${i}" style="background:${p.col};color:${p.col}"></button>`).join("");
+}
+
+function flash(i, ms) {
+  const el = $("pads").children[i]; if (!el) return;
+  el.classList.add("on"); GB.tone(PADS[i].f, ms / 1000 + .1);
+  timers.push(setTimeout(() => el.classList.remove("on"), ms));
+}
+
+function dots() { $("dots").innerHTML = seq.map((_, i) => `<i class="${i < pos ? "ok" : ""}"></i>`).join(""); }
+
+async function playSeq() {
+  playing = true; pos = 0; dots();
+  $("msg").textContent = "Watch…"; $("sub").textContent = `Round ${seq.length}`;
+  const speed = Math.max(240, 560 - seq.length * 22);
+  await wait(650);
+  for (const i of seq) { if (!alive) return; flash(i, speed * .75); await wait(speed); }
+  playing = false;
+  $("msg").textContent = "Your turn!";
+}
+
+function nextRound() {
+  if (seq.length + 1 >= 8 && count === 4) {
+    build(6); $("sub").textContent = "Two new pads!";
+  }
+  seq.push(Math.random() * count | 0);
+  playSeq();
+}
+
+function press(i) {
+  if (!alive || playing) return;
+  flash(i, 220);
+  if (i === seq[pos]) {
+    pos++; dots();
+    if (pos === seq.length) {
+      score = seq.length; hud();
+      $("msg").textContent = ["Nice!", "Great!", "Perfect!", "Amazing!"][Math.random() * 4 | 0];
+      GB.vibrate(15); playing = true;
+      timers.push(setTimeout(() => { GB.sfx("good"); nextRound(); }, 450));
+    }
+  } else {
+    alive = false; GB.sfx("bad"); GB.vibrate(90);
+    $("msg").textContent = "Wrong pad!";
+    const el = $("pads").children[seq[pos]]; if (el) { el.classList.add("on"); timers.push(setTimeout(() => el.classList.remove("on"), 700)); }
+    setTimeout(() => GB.gameOver(score, { restart: start, revive }), 900);
+  }
+}
+
+function hud() { $("sc").textContent = score; $("bs").textContent = Math.max(GB.best(), score); }
+function clear() { timers.forEach(clearTimeout); timers = []; }
+function start() { clear(); build(4); seq = []; score = 0; alive = true; hud(); nextRound(); }
+function revive() { clear(); alive = true; playSeq(); }    // replay the same pattern
+
+$("pads").addEventListener("pointerdown", e => { const p = e.target.closest(".pad"); if (p) { e.preventDefault(); press(+p.dataset.i); } });
+addEventListener("keydown", e => { const i = "1234qw".indexOf(e.key); if (i >= 0 && i < count) press(i); });
+addEventListener("load", () => {
+  build(4); seq = []; score = 0; hud(); $("msg").textContent = "";
+  GB.intro({ id: "echopads", title: "🎵 Echo Pads", hint: "Watch and listen to the pattern, then tap the pads in the same order. One more note every round!", play: start });
+});
+</script>
+</body>
+</html>

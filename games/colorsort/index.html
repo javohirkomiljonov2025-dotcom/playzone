@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Color Sort</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🧪 <span id="sc">0</span></span><span id="lvl">Level 1</span><span>⏱ <span id="tm">0</span></span></div>
+<canvas id="c"></canvas>
+<script>
+// Color Sort — tap a tube to pick up its top balls, tap another to pour them in.
+// A ball can only go on top of the same colour (or into an empty tube). Sort every tube before time runs out.
+const CAP = 4;
+const COLORS = ["#ef476f", "#ffd166", "#06d6a0", "#118ab2", "#9b5de5", "#ff8c42", "#f15bb5", "#8ac926", "#adb5bd"];
+const c = document.getElementById("c");
+let W, H, x;
+let tubes, sel, level, score, timeLeft, timeMax, moves, history, alive = false, anims = [], banner = null, last = 0, undos;
+
+x = GB.fitCanvas(c, (w, h) => { W = w; H = h; });
+
+function makeLevel() {
+  const n = Math.min(3 + Math.floor((level - 1) / 2), COLORS.length);
+  let balls = [];
+  for (let k = 0; k < n; k++) for (let i = 0; i < CAP; i++) balls.push(k);
+  // shuffle until no tube starts already solved
+  do { balls.sort(() => Math.random() - .5); } while ([...Array(n).keys()].some(t => balls.slice(t * CAP, t * CAP + CAP).every(v => v === balls[t * CAP])));
+  tubes = [...Array(n).keys()].map(t => balls.slice(t * CAP, t * CAP + CAP));
+  tubes.push([], []);
+  sel = null; moves = 0; history = []; undos = 3;
+  timeMax = timeLeft = 30 + n * 12;
+  hud();
+}
+
+function start() { level = 1; score = 0; anims = []; makeLevel(); alive = true; }
+function revive() { timeLeft = Math.min(timeMax, timeLeft + 30); alive = true; banner = { txt: "+30 seconds!", t: 1.2 }; }
+function hud() { sc.textContent = score; lvl.textContent = "Level " + level; tm.textContent = Math.ceil(Math.max(0, timeLeft)); }
+
+function layout() {
+  const n = tubes.length, perRow = n > 7 ? Math.ceil(n / 2) : n, rows = Math.ceil(n / perRow);
+  const tw = Math.min(64, (Math.min(W, 560) - 20) / perRow - 12);
+  const th = tw * (CAP + .9);
+  const areaTop = 90, areaH = H - areaTop - 90;
+  const gapY = Math.max(20, (areaH - rows * th) / (rows + 1));
+  return tubes.map((_, i) => {
+    const r = Math.floor(i / perRow), k = i % perRow, inRow = Math.min(perRow, n - r * perRow);
+    const rowW = inRow * (tw + 12) - 12;
+    return { x: (W - rowW) / 2 + k * (tw + 12), y: areaTop + gapY + r * (th + gapY), w: tw, h: th };
+  });
+}
+
+const topRun = t => { if (!t.length) return 0; const col = t[t.length - 1]; let n = 0; for (let i = t.length - 1; i >= 0 && t[i] === col; i--) n++; return n; };
+const solved = t => t.length === 0 || (t.length === CAP && t.every(v => v === t[0]));
+
+function pour(a, b) {
+  const A = tubes[a], B = tubes[b];
+  if (!A.length || B.length >= CAP) return false;
+  const col = A[A.length - 1];
+  if (B.length && B[B.length - 1] !== col) return false;
+  const n = Math.min(topRun(A), CAP - B.length);
+  history.push(tubes.map(t => t.slice()));
+  for (let i = 0; i < n; i++) B.push(A.pop());
+  moves++;
+  return true;
+}
+
+function tap(px, py) {
+  if (!alive) return;
+  // undo button
+  if (Math.abs(px - W / 2) < 70 && Math.abs(py - (H - 46)) < 24) { undo(); return; }
+  const L = layout();
+  const i = L.findIndex(r => px > r.x - 6 && px < r.x + r.w + 6 && py > r.y - 40 && py < r.y + r.h + 10);
+  if (i < 0) { sel = null; return; }
+  const full = t => t.length === CAP && solved(t);
+  if (sel === null) { if (tubes[i].length && !full(tubes[i])) { sel = i; GB.sfx("tick"); } return; }
+  if (sel === i) { sel = null; return; }
+  if (pour(sel, i)) {
+    GB.sfx("pop");
+    if (tubes[i].length === CAP && solved(tubes[i])) { GB.sfx("good"); GB.vibrate(15); anims.push({ i, t: 0 }); }
+    sel = null;
+    if (tubes.every(solved)) win();
+  } else { GB.sfx("bad"); sel = tubes[i].length && !full(tubes[i]) ? i : null; }
+}
+
+function undo() {
+  if (!history.length || undos <= 0) { GB.sfx("bad"); return; }
+  tubes = history.pop(); undos--; sel = null; GB.sfx("tick");
+}
+
+function win() {
+  const bonus = Math.ceil(timeLeft) * 2, pts = 100 * level + bonus;
+  score += pts; banner = { txt: `Sorted! +${pts}`, t: 1.4 };
+  GB.sfx("clear"); GB.vibrate(30); hud();
+  alive = false;
+  setTimeout(() => { level++; makeLevel(); alive = true; }, 1300);
+}
+
+function step(dt) {
+  timeLeft -= dt;
+  if (timeLeft <= 0) { timeLeft = 0; alive = false; sel = null; GB.sfx("hit"); setTimeout(() => GB.gameOver(score, { restart: start, revive }), 400); }
+  hud();
+}
+
+function ball(px, py, r, col) {
+  const g = x.createRadialGradient(px - r * .35, py - r * .35, r * .1, px, py, r);
+  g.addColorStop(0, "#ffffffcc"); g.addColorStop(.3, col); g.addColorStop(1, col);
+  x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+}
+
+function draw(dt) {
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, "#22223b"); bg.addColorStop(1, "#4a4e69");
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  if (!tubes) return;
+  // time bar
+  x.fillStyle = "#ffffff20"; x.beginPath(); x.roundRect(16, 56, W - 32, 8, 4); x.fill();
+  x.fillStyle = timeLeft < 10 ? "#ef476f" : "#06d6a0"; x.beginPath(); x.roundRect(16, 56, (W - 32) * Math.max(0, timeLeft / timeMax), 8, 4); x.fill();
+  const L = layout();
+  L.forEach((r, i) => {
+    const done = tubes[i].length === CAP && solved(tubes[i]);
+    const lift = sel === i ? -24 : 0;
+    // glass
+    x.fillStyle = done ? "#06d6a022" : "#ffffff14";
+    x.strokeStyle = done ? "#06d6a0" : sel === i ? "#ffd166" : "#ffffff70"; x.lineWidth = 3;
+    x.beginPath(); x.moveTo(r.x, r.y); x.lineTo(r.x, r.y + r.h - r.w / 2); x.arc(r.x + r.w / 2, r.y + r.h - r.w / 2, r.w / 2, Math.PI, 0, true); x.lineTo(r.x + r.w, r.y); x.fill(); x.stroke();
+    x.fillStyle = "#ffffff25"; x.fillRect(r.x + 5, r.y + 6, 4, r.h * .6);
+    const br = r.w * .4;
+    tubes[i].forEach((v, k) => {
+      const isTop = k === tubes[i].length - 1;
+      const by = r.y + r.h - r.w / 2 - k * r.w * .86 + (isTop || (sel === i && k >= tubes[i].length - topRun(tubes[i])) ? lift : 0);
+      ball(r.x + r.w / 2, by, br, COLORS[v]);
+    });
+  });
+  // completed-tube sparkle
+  anims = anims.filter(a => {
+    a.t += dt * 2; const r = L[a.i]; if (!r) return false;
+    x.globalAlpha = Math.max(0, 1 - a.t); x.font = "26px system-ui"; x.textAlign = "center"; x.fillText("✨", r.x + r.w / 2, r.y - 20 - a.t * 30); x.globalAlpha = 1;
+    return a.t < 1;
+  });
+  // undo button
+  x.fillStyle = undos > 0 && history.length ? "#ffffff22" : "#ffffff0d";
+  x.beginPath(); x.roundRect(W / 2 - 70, H - 68, 140, 44, 22); x.fill();
+  x.fillStyle = "#fff"; x.font = "700 16px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(`↩ Undo (${undos})`, W / 2, H - 46);
+  x.fillStyle = "#ffffff80"; x.font = "13px system-ui"; x.fillText(`Moves: ${moves}`, W / 2, H - 12);
+  if (banner) {
+    banner.t -= dt;
+    x.globalAlpha = Math.max(0, Math.min(1, banner.t * 2));
+    x.fillStyle = "#ffd166"; x.font = "900 30px system-ui"; x.fillText(banner.txt, W / 2, H / 2);
+    x.globalAlpha = 1;
+    if (banner.t <= 0) banner = null;
+  }
+}
+
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min((t - last) / 1000 || 0, .05); last = t; if (alive) step(dt); draw(dt); }
+addEventListener("pointerdown", e => { if (!GB.isUI(e)) tap(e.clientX, e.clientY); });
+addEventListener("load", () => {
+  level = 1; score = 0; makeLevel(); requestAnimationFrame(frame);
+  GB.intro({ id: "colorsort", title: "🧪 Color Sort", hint: "Tap a tube, then tap another to pour. Balls only stack on the same colour. Sort every tube before time runs out!", play: start });
+});
+</script>
+</body>
+</html>

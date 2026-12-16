@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Air Hockey</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="../../config.js"></script>
+<script src="../../js/ads.js"></script>
+<script src="../../js/profile.js"></script>
+<script src="../../js/common.js"></script>
+<style>canvas{position:fixed;inset:0}</style>
+</head>
+<body>
+<div id="gb-hud"><span>🏒 <span id="sc">0</span></span><span id="mt">You 0 : 0 CPU</span></div>
+<canvas id="c"></canvas>
+<script>
+// Air Hockey vs the computer. First to 5 goals wins the match; every win makes the CPU stronger.
+const WIN = 5;
+const c = document.getElementById("c");
+let W, H, x, T;                                  // T = table rect
+let puck, me, cpu, myGoals, cpuGoals, match, score, alive = false, pause = 0, banner = null, last = 0, target = null;
+
+x = GB.fitCanvas(c, (w, h) => {
+  W = w; H = h;
+  const tw = Math.min(W - 24, (H - 90) * .58, 460), th = Math.min(H - 90, tw / .58);
+  T = { x: (W - tw) / 2, y: 70, w: tw, h: th };
+});
+const PR = () => T.w * .045, MR = () => T.w * .075, GOAL = () => T.w * .36;
+
+function resetPuck(towardsMe) {
+  puck = { x: T.x + T.w / 2, y: T.y + T.h / 2 + (towardsMe ? -T.h * .12 : T.h * .12), vx: 0, vy: 0 };
+  me = { x: T.x + T.w / 2, y: T.y + T.h * .85, vx: 0, vy: 0 };
+  cpu = { x: T.x + T.w / 2, y: T.y + T.h * .15, vx: 0, vy: 0 };
+  target = { x: me.x, y: me.y };
+  pause = .8;
+}
+
+function start() { score = 0; match = 1; myGoals = cpuGoals = 0; resetPuck(true); alive = true; hud(); }
+function revive() { cpuGoals = Math.max(0, cpuGoals - 2); resetPuck(true); alive = true; hud(); }
+function hud() { sc.textContent = score; mt.textContent = `You ${myGoals} : ${cpuGoals} CPU`; }
+
+function goal(mine) {
+  if (mine) { myGoals++; score += 10 * match; GB.sfx("good"); banner = { txt: "GOAL! ⚽", col: "#06d6a0", t: 1.2 }; }
+  else { cpuGoals++; GB.sfx("bad"); banner = { txt: "CPU scores", col: "#ef476f", t: 1.2 }; }
+  GB.vibrate(40); hud();
+  if (myGoals >= WIN) {
+    score += 50 * match; match++; myGoals = cpuGoals = 0;
+    banner = { txt: `Match won! Level ${match}`, col: "#ffd166", t: 1.8 }; GB.sfx("clear"); hud();
+  } else if (cpuGoals >= WIN) {
+    alive = false; setTimeout(() => GB.gameOver(score, { restart: start, revive }), 900);
+    return;
+  }
+  resetPuck(!mine);
+  pause = 1.2;
+}
+
+function collide(m) {
+  const dx = puck.x - m.x, dy = puck.y - m.y, d = Math.hypot(dx, dy), min = PR() + MR();
+  if (d >= min || d === 0) return;
+  const nx = dx / d, ny = dy / d;
+  puck.x = m.x + nx * min; puck.y = m.y + ny * min;
+  // reflect relative velocity and add the mallet's push
+  const rvx = puck.vx - m.vx, rvy = puck.vy - m.vy, dot = rvx * nx + rvy * ny;
+  if (dot < 0) { puck.vx -= 1.9 * dot * nx; puck.vy -= 1.9 * dot * ny; }
+  puck.vx += m.vx * .35; puck.vy += m.vy * .35;
+  GB.sfx("tick");
+}
+
+function step(dt) {
+  if (banner) { banner.t -= dt; if (banner.t <= 0) banner = null; }
+  // my mallet follows the finger (bottom half only)
+  const mr = MR(), pr = PR();
+  const ox = me.x, oy = me.y;
+  me.x += (target.x - me.x) * Math.min(1, dt * 25); me.y += (target.y - me.y) * Math.min(1, dt * 25);
+  me.x = Math.max(T.x + mr, Math.min(T.x + T.w - mr, me.x));
+  me.y = Math.max(T.y + T.h / 2 + mr, Math.min(T.y + T.h - mr, me.y));
+  me.vx = (me.x - ox) / dt; me.vy = (me.y - oy) / dt;
+  // CPU: attack when the puck is on its side, otherwise guard the goal
+  const cs = 260 + match * 70, ocx = cpu.x, ocy = cpu.y;
+  let tx = T.x + T.w / 2 + (puck.x - (T.x + T.w / 2)) * .6, ty = T.y + T.h * .14;
+  if (puck.y < T.y + T.h / 2 && puck.vy < 150) { tx = puck.x; ty = puck.y - pr * .6; }
+  const dx = tx - cpu.x, dy = ty - cpu.y, dd = Math.hypot(dx, dy);
+  if (dd > 1) { const s = Math.min(dd, cs * dt); cpu.x += dx / dd * s; cpu.y += dy / dd * s; }
+  cpu.x = Math.max(T.x + mr, Math.min(T.x + T.w - mr, cpu.x));
+  cpu.y = Math.max(T.y + mr, Math.min(T.y + T.h / 2 - mr, cpu.y));
+  cpu.vx = (cpu.x - ocx) / dt; cpu.vy = (cpu.y - ocy) / dt;
+
+  if (pause > 0) { pause -= dt; return; }
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    puck.x += puck.vx * dt / n; puck.y += puck.vy * dt / n;
+    const gl = T.x + (T.w - GOAL()) / 2, gr = gl + GOAL();
+    if (puck.x < T.x + pr) { puck.x = T.x + pr; puck.vx = Math.abs(puck.vx) * .9; GB.sfx("tick"); }
+    if (puck.x > T.x + T.w - pr) { puck.x = T.x + T.w - pr; puck.vx = -Math.abs(puck.vx) * .9; GB.sfx("tick"); }
+    const inGoal = puck.x > gl + pr * .5 && puck.x < gr - pr * .5;
+    if (puck.y < T.y + pr) { if (inGoal) return goal(true); puck.y = T.y + pr; puck.vy = Math.abs(puck.vy) * .9; }
+    if (puck.y > T.y + T.h - pr) { if (inGoal) return goal(false); puck.y = T.y + T.h - pr; puck.vy = -Math.abs(puck.vy) * .9; }
+    collide(me); collide(cpu);
+  }
+  const sp = Math.hypot(puck.vx, puck.vy), max = 1500;
+  if (sp > max) { puck.vx *= max / sp; puck.vy *= max / sp; }
+  puck.vx *= Math.pow(.6, dt); puck.vy *= Math.pow(.6, dt);
+}
+
+function mallet(m, col) {
+  const r = MR();
+  x.shadowColor = col; x.shadowBlur = 18;
+  x.fillStyle = col; x.beginPath(); x.arc(m.x, m.y, r, 0, 7); x.fill();
+  x.shadowBlur = 0;
+  x.fillStyle = "#ffffff50"; x.beginPath(); x.arc(m.x, m.y, r * .62, 0, 7); x.fill();
+  x.fillStyle = col; x.beginPath(); x.arc(m.x, m.y, r * .42, 0, 7); x.fill();
+}
+
+function draw() {
+  x.fillStyle = "#0d1b2a"; x.fillRect(0, 0, W, H);
+  if (!puck) return;
+  // table
+  x.fillStyle = "#e0f2fe"; x.beginPath(); x.roundRect(T.x - 8, T.y - 8, T.w + 16, T.h + 16, 26); x.fill();
+  x.fillStyle = "#f8fdff"; x.beginPath(); x.roundRect(T.x, T.y, T.w, T.h, 20); x.fill();
+  x.strokeStyle = "#ef476f55"; x.lineWidth = 3;
+  x.beginPath(); x.moveTo(T.x, T.y + T.h / 2); x.lineTo(T.x + T.w, T.y + T.h / 2); x.stroke();
+  x.beginPath(); x.arc(T.x + T.w / 2, T.y + T.h / 2, T.w * .16, 0, 7); x.stroke();
+  x.strokeStyle = "#4cc9f055";
+  x.beginPath(); x.arc(T.x + T.w / 2, T.y, GOAL() / 2, 0, Math.PI); x.stroke();
+  x.beginPath(); x.arc(T.x + T.w / 2, T.y + T.h, GOAL() / 2, Math.PI, 0); x.stroke();
+  // goals
+  x.fillStyle = "#0d1b2a";
+  x.fillRect(T.x + (T.w - GOAL()) / 2, T.y - 9, GOAL(), 10);
+  x.fillRect(T.x + (T.w - GOAL()) / 2, T.y + T.h - 1, GOAL(), 10);
+  // puck
+  const pr = PR();
+  x.fillStyle = "#00000025"; x.beginPath(); x.arc(puck.x + 3, puck.y + 4, pr, 0, 7); x.fill();
+  x.fillStyle = "#1b263b"; x.beginPath(); x.arc(puck.x, puck.y, pr, 0, 7); x.fill();
+  x.strokeStyle = "#ffd166"; x.lineWidth = 2; x.beginPath(); x.arc(puck.x, puck.y, pr * .6, 0, 7); x.stroke();
+  mallet(cpu, "#ef476f");
+  mallet(me, "#06d6a0");
+  if (banner) {
+    x.globalAlpha = Math.min(1, banner.t * 2);
+    x.fillStyle = banner.col; x.font = "900 34px system-ui"; x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillText(banner.txt, W / 2, T.y + T.h / 2);
+    x.globalAlpha = 1;
+  }
+}
+
+function frame(t) { requestAnimationFrame(frame); const dt = Math.min((t - last) / 1000 || 0, .033); last = t; if (alive && dt > 0) step(dt); draw(); }
+
+const move = e => { if (!GB.isUI(e) && target) target = { x: e.clientX, y: e.clientY - 30 }; };
+addEventListener("pointerdown", move);
+addEventListener("pointermove", e => { if (e.buttons || e.pointerType === "mouse") move(e); });
+addEventListener("load", () => {
+  resetPuck(true); requestAnimationFrame(frame);
+  GB.intro({ id: "airhockey", title: "🏒 Air Hockey", hint: "Drag your green mallet to hit the puck into the CPU's goal. First to 5 wins — then the CPU gets faster!", play: start });
+});
+</script>
+</body>
+</html>
