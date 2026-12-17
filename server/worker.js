@@ -18,6 +18,8 @@ const PACKS = {
   coins_l: { stars: 250, coins: 45000, title: "Mega coin pack" },
 };
 const TOP_KEEP = 100;
+const DEFAULT_APP_URL = "https://t.me/Daily_GamesBot/play";
+const DEFAULT_SITE_URL = "https://javohirkomiljonov2025-dotcom.github.io/playzone/";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -158,10 +160,10 @@ async function webhook(req, env) {
   }
   if (m && typeof m.text === "string") {
     const cmd = m.text.split(/[\s@]/)[0];
-    const play = { inline_keyboard: [[{ text: "🎮 Play now", web_app: { url: env.SITE_URL } }]] };
+    const play = { inline_keyboard: [[{ text: "🎮 Play now", web_app: { url: env.SITE_URL || DEFAULT_SITE_URL } }]] };
     if (cmd === "/start") {
       const arg = m.text.split(" ")[1] || "";
-      const app = env.APP_URL + (arg ? "?startapp=" + encodeURIComponent(arg) : "");
+      const app = (env.APP_URL || DEFAULT_APP_URL) + (arg ? "?startapp=" + encodeURIComponent(arg) : "");
       await bot(env, "sendMessage", {
         chat_id: m.chat.id,
         text: `👋 Hi ${m.from.first_name || ""}! Welcome to PlayZone.\n\n🎮 30 free mini games: arcade, puzzle and reflex.\n🏆 Beat your friends on the leaderboards.\n🎁 Claim a daily reward every day.\n\nTap the button below to start playing!`,

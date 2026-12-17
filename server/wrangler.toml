@@ -9,4 +9,4 @@ SITE_URL = "https://javohirkomiljonov2025-dotcom.github.io/playzone/"
 # KV storage for leaderboards and invites (id is filled in after "wrangler kv namespace create PZ")
 [[kv_namespaces]]
 binding = "PZ"
-id = "REPLACE_ME"
+id = "f8e7c644f6af4c3d82a8c79745bcb5ba"

@@ -13,7 +13,7 @@ window.SITE_CONFIG = {
 
   // Address of the PlayZone server (Cloudflare Worker): leaderboard, Telegram Stars
   // shop and friend invites. Empty = those features stay hidden.
-  apiBase: "",
+  apiBase: "https://playzone.javohirkomiljonov2025.workers.dev",
 
   // Coins a player gets for each friend who joins through their invite link
   inviteReward: 500,

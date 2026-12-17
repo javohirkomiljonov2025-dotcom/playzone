@@ -1,0 +1,18 @@
+﻿{
+    "name":  "server",
+    "version":  "1.0.0",
+    "description":  "",
+    "main":  "worker.js",
+    "scripts":  {
+                    "test":  "echo \"Error: no test specified\" \u0026\u0026 exit 1"
+                },
+    "keywords":  [
+
+                 ],
+    "author":  "",
+    "license":  "ISC",
+    "devDependencies":  {
+                            "wrangler":  "^4.175.0"
+                        },
+    "type":  "module"
+}
