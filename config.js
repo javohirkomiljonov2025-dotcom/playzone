@@ -61,6 +61,8 @@ window.SITE_CONFIG = {
     },
 
     monetag: {
+      // Vignette banner zone for the website (not used inside Telegram)
+      vignetteZone: "12514299",
       zoneId: "",              // Monetag zone ID (number)
       sdkFunc: "",             // e.g. "show_1234567"
     },

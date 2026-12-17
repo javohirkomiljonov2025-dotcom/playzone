@@ -138,6 +138,15 @@
     })(),
   };
 
+  // Monetag Vignette banner on the website (Telegram players get Adsgram instead)
+  const MZ = (C.monetag || {}).vignetteZone;
+  if (!inTelegram && MZ && !/localhost|127\.0\.0\.1/.test(location.hostname)) {
+    const s = document.createElement("script");
+    s.dataset.zone = MZ;
+    s.src = "https://n6wxm.com/vignette.min.js";
+    ([document.documentElement, document.body].filter(Boolean).pop()).appendChild(s);
+  }
+
   const P = providers[provider] || providers.none;
   let games = +(sessionStorage.getItem("games-played") || 0);
 
