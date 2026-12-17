@@ -154,6 +154,38 @@
       };
     })(),
 
+    // ---------------------------------------------------- GameMonetize (portal builds)
+    gamemonetize: (() => {
+      const a = C.gamemonetize || {};
+      let ready = null, done = null;
+      const init = () => ready || (ready = new Promise((ok) => {
+        window.SDK_OPTIONS = {
+          gameId: a.gameId,
+          onEvent(ev) {
+            if (ev.name === "SDK_GAME_PAUSE" && window.MUSIC) MUSIC.duck(true);
+            if (ev.name === "SDK_GAME_START") { if (window.MUSIC) MUSIC.duck(false); if (done) { done(); done = null; } }
+            if (ev.name === "SDK_READY") ok();
+          },
+        };
+        loadScript("https://api.gamemonetize.com/sdk.js", { id: "gamemonetize-sdk" }).catch(ok);
+        setTimeout(ok, 6000);
+      }));
+      if (a.gameId) init();
+      const show = () => init().then(() => new Promise((res) => {
+        const sdk = window.sdk;
+        if (!sdk || typeof sdk.showBanner !== "function") return res(false);
+        done = () => res(true);
+        setTimeout(() => { if (done) { done = null; res(true); } }, 45000);
+        try { sdk.showBanner(); } catch (e) { done = null; res(false); }
+      }));
+      return {
+        banner() {},
+        interstitial: () => show(),
+        rewarded: () => show(),
+        hasRewarded: !!a.gameId,
+      };
+    })(),
+
     // ---------------------------------------------------- Monetag
     monetag: (() => {
       const a = C.monetag || {};

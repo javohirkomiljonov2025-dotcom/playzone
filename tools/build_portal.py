@@ -1,14 +1,16 @@
-"""Build stand-alone copies of the games for game portals (GameDistribution).
+"""Build stand-alone copies of the games for game portals (GameMonetize, GameDistribution).
 
 Each game becomes one folder and one zip with index.html at the root, its own
 copy of the shared scripts, and a config that turns on portal mode: no links
-out of the game, no Telegram, no share button, GameDistribution ads.
+out of the game, no Telegram, no share button, the portal's own ads.
 
 Usage:  python tools/build_portal.py OUT_DIR [game ...]
-Game IDs from the GameDistribution dashboard go in tools/gd-ids.json:
+Portal: env PORTAL=gamemonetize (default) or gamedistribution.
+Game IDs from the portal dashboard go in tools/<portal>-ids.json:
   { "bamboochop": "abcdef0123456789abcdef0123456789", ... }
 """
 import json
+import os
 import re
 import shutil
 import sys
@@ -19,22 +21,22 @@ ROOT = Path(__file__).resolve().parent.parent
 SHARED = ["profile.js", "common.js", "ads.js", "music.js", "three.min.js", "three.LICENSE.txt"]
 
 
-def config_js(game_id: str, site_name: str) -> str:
+def config_js(game_id: str, site_name: str, portal: str) -> str:
     cfg = {
         "siteName": site_name,
         "portal": True,
         "apiBase": "",
         "ads": {
-            "provider": "gamedistribution",
+            "provider": portal,
             "interstitialEvery": 3,
             "rewarded": True,
-            "gamedistribution": {"gameId": game_id},
+            portal: {"gameId": game_id},
         },
     }
     return "window.SITE_CONFIG = " + json.dumps(cfg, indent=2) + ";\n"
 
 
-def build(game: str, out_root: Path, ids: dict, site_name: str) -> Path:
+def build(game: str, out_root: Path, ids: dict, site_name: str, portal: str) -> Path:
     src = ROOT / "games" / game
     out = out_root / game
     if out.exists():
@@ -44,7 +46,7 @@ def build(game: str, out_root: Path, ids: dict, site_name: str) -> Path:
     for f in SHARED:
         if (ROOT / "js" / f).exists():
             shutil.copy2(ROOT / "js" / f, out / "js" / f)
-    (out / "config.js").write_text(config_js(ids.get(game, ""), site_name), encoding="utf-8")
+    (out / "config.js").write_text(config_js(ids.get(game, ""), site_name, portal), encoding="utf-8")
 
     page = out / "index.html"
     html = page.read_text(encoding="utf-8")
@@ -69,11 +71,12 @@ def main():
         raise SystemExit(__doc__)
     out_root = Path(sys.argv[1]).resolve()
     out_root.mkdir(parents=True, exist_ok=True)
-    ids_file = ROOT / "tools" / "gd-ids.json"
+    portal = os.environ.get("PORTAL", "gamemonetize")
+    ids_file = ROOT / "tools" / f"{portal}-ids.json"
     ids = json.loads(ids_file.read_text(encoding="utf-8")) if ids_file.exists() else {}
     games = sys.argv[2:] or sorted(p.name for p in (ROOT / "games").iterdir() if (p / "index.html").exists())
     for g in games:
-        z = build(g, out_root, ids, "PlayZone")
+        z = build(g, out_root, ids, "PlayZone", portal)
         print(f"{g:14} {z.stat().st_size // 1024:6} KB  gameId={'yes' if ids.get(g) else 'not set'}")
 
 
