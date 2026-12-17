@@ -7,6 +7,24 @@ window.SITE_CONFIG = {
   // Telegram bot username (without @). The "Play on Telegram" box links to it.
   telegramBot: "Daily_GamesBot",
 
+  // Short name of the bot's Mini App (BotFather /newapp). Share links open it:
+  // https://t.me/Daily_GamesBot/play?startapp=...
+  telegramApp: "play",
+
+  // Address of the PlayZone server (Cloudflare Worker): leaderboard, Telegram Stars
+  // shop and friend invites. Empty = those features stay hidden.
+  apiBase: "",
+
+  // Coins a player gets for each friend who joins through their invite link
+  inviteReward: 500,
+
+  // Coin packs sold for Telegram Stars (prices must match server/worker.js)
+  starsPacks: [
+    { id: "coins_s", stars: 25, coins: 3000, label: "Small pack" },
+    { id: "coins_m", stars: 100, coins: 15000, label: "Big pack" },
+    { id: "coins_l", stars: 250, coins: 45000, label: "Mega pack" },
+  ],
+
   ads: {
     // Which ad network to use:
     //   "demo"    — grey placeholders show where ads will appear (for testing)
@@ -36,6 +54,8 @@ window.SITE_CONFIG = {
     adsgram: {
       interstitialBlockId: "int-65952", // "Interstitial" block ID from the Adsgram dashboard
       rewardedBlockId: "65953",         // "Rewarded" block ID from the Adsgram dashboard
+      taskBlockId: "task-65957",        // "Task" block ID (bonus tasks on the home page)
+      taskReward: 300,                  // coins for each completed task
     },
 
     monetag: {

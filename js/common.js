@@ -216,9 +216,11 @@
     return localStorage.getItem("pz:nick") || "";
   }
 
+  const API = ((window.SITE_CONFIG || {}).apiBase || "").replace(/\/$/, "");
   async function api(path, body) {
+    if (!API) return { ok: false };              // no server configured: no leaderboard
     try {
-      const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+      const r = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
       return await r.json();
     } catch (e) { return { ok: false }; }
   }
@@ -621,7 +623,12 @@
       // "Challenge friends" share link
       if (lb > 0) {
         const name = document.title.split(" — ")[0];
-        const url = location.origin + location.pathname;
+        const SC = window.SITE_CONFIG || {};
+        // Inside Telegram, share a link that opens this game in the Mini App and credits the invite
+        const uid = TG && TG.initDataUnsafe.user ? TG.initDataUnsafe.user.id : "";
+        const url = SC.telegramBot && SC.telegramApp
+          ? `https://t.me/${SC.telegramBot}/${SC.telegramApp}?startapp=g-${gameId}${uid ? "-r" + uid : ""}`
+          : location.origin + location.pathname;
         const text = `I scored ${fmt(lb)} in ${name}! 🎮 Can you beat me?`;
         const sh = $("gb-share");
         sh.href = "https://t.me/share/url?url=" + encodeURIComponent(url) + "&text=" + encodeURIComponent(text);

@@ -1,0 +1,12 @@
+name = "playzone"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+APP_URL = "https://t.me/Daily_GamesBot/play"
+SITE_URL = "https://javohirkomiljonov2025-dotcom.github.io/playzone/"
+
+# KV storage for leaderboards and invites (id is filled in after "wrangler kv namespace create PZ")
+[[kv_namespaces]]
+binding = "PZ"
+id = "REPLACE_ME"

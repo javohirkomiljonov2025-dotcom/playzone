@@ -82,6 +82,25 @@
   .thumb .badge,.thumb .best{z-index:1}
   footer{opacity:.55;font-size:13px;padding:30px 0;display:flex;gap:16px;flex-wrap:wrap}
   body.in-tg header .tg-hide,body.in-tg .tg{display:none}
+  .tgx{display:none}
+  body.in-tg .tgx{display:block}
+  .box{background:#1b2045;border-radius:18px;padding:14px 16px;margin:14px 0 0}
+  .box h3{margin:0 0 4px;font-size:16px}
+  .box p{margin:0;opacity:.7;font-size:13px}
+  .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .row .grow{flex:1;min-width:150px}
+  .btn{border:0;border-radius:12px;padding:10px 16px;font:800 14px system-ui;cursor:pointer;background:linear-gradient(90deg,#06d6a0,#118ab2);color:#fff;white-space:nowrap}
+  .btn.gold{background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600}
+  .packs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .pack{background:#ffffff0d;border:1px solid #ffffff1a;border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;color:#fff;font:600 12px system-ui}
+  .pack b{display:block;font-size:16px;margin:2px 0}
+  .pack span{display:inline-block;margin-top:6px;background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600;border-radius:9px;padding:4px 10px;font-weight:900}
+  adsgram-task.task{display:block;margin-top:10px;--adsgram-task-font-size:14px;--adsgram-task-icon-size:40px;--adsgram-task-icon-border-radius:10px;--adsgram-task-button-width:84px}
+  adsgram-task [slot]{border-radius:10px;padding:7px 10px;font:800 13px system-ui;text-align:center}
+  adsgram-task [slot=reward]{padding:0;color:#ffd23f}
+  adsgram-task [slot=button]{background:linear-gradient(90deg,#06d6a0,#118ab2)}
+  adsgram-task [slot=claim]{background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600}
+  adsgram-task [slot=done]{background:#ffffff1a}
 </style>
 </head>
 <body>
@@ -102,6 +121,11 @@
   <div class="ad" id="ad-top"></div>
 
   <div class="daily" id="daily"></div>
+  <div class="box tgx" id="invite"></div>
+  <div class="box tgx" id="tasks" style="display:none">
+    <h3>✅ Bonus tasks</h3><p>Complete a task and get coins.</p>
+  </div>
+  <div class="box tgx" id="shop" style="display:none"></div>
   <div class="me" id="me"></div>
   <div id="recent-wrap" style="display:none"><h3 class="sec">🕹️ Continue playing</h3><div class="recent" id="recent"></div></div>
   <div class="chips" id="chips"></div>
@@ -237,6 +261,83 @@ function renderMe() {
   document.getElementById("recent").innerHTML = recent.map(g => `<a href="games/${g.id}/"><span style="background:${g.bg}">${g.emoji}</span>${esc(g.title)}</a>`).join("");
 }
 ADS.banner(document.getElementById("ad-bottom"));
+
+// ------------------------------------------------------------ Telegram extras
+const API = (cfg.apiBase || "").replace(/\/$/, "");
+const api = (path, body) => !API ? Promise.resolve({ ok: false }) :
+  fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {})
+    .then(r => r.json()).catch(() => ({ ok: false }));
+const toast = (t) => { if (TG && TG.showAlert) TG.showAlert(t); else alert(t); };
+const giveCoins = (n, why) => { PROFILE.addCoins(n); renderWallet(true); if (why) toast(why); };
+
+if (TG) {
+  const me = TG.initDataUnsafe.user || {};
+  const appLink = cfg.telegramBot && cfg.telegramApp ? `https://t.me/${cfg.telegramBot}/${cfg.telegramApp}` : "";
+
+  // Start parameter: "g-<game>" opens a game, "-r<id>" / "r<id>" is who invited this player
+  const sp = TG.initDataUnsafe.start_param || "";
+  const ref = (sp.match(/(?:^|-)r(\d+)$/) || [])[1];
+  const game = (sp.match(/^g-([a-z0-9]+)/) || [])[1];
+  const firstOpen = !sessionStorage.getItem("pz:started");
+  sessionStorage.setItem("pz:started", "1");
+  // register the invite before anything else, so the server still sees this player as new
+  const refDone = firstOpen && ref && String(me.id) !== ref ? api("/api/ref", { initData: TG.initData, ref }) : Promise.resolve();
+  if (firstOpen && game) refDone.then(() => { location.href = "games/" + game + "/"; });
+
+  // Invite friends
+  if (appLink) {
+    const reward = cfg.inviteReward || 500;
+    const inv = document.getElementById("invite");
+    inv.innerHTML = `<div class="row"><div style="font-size:30px">👥</div>
+      <div class="grow"><h3>Invite friends</h3><p>${API ? `Get ${reward} coins for every friend who joins.` : "Play together and compare scores."}</p></div>
+      <button class="btn" id="inv-btn">Invite</button></div>`;
+    document.getElementById("inv-btn").onclick = () => {
+      const link = appLink + (me.id ? "?startapp=r" + me.id : "");
+      const text = "🎮 30 free mini games right inside Telegram. Join me on PlayZone!";
+      TG.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent(text));
+    };
+    // coins for friends who joined since the last visit
+    refDone.then(() => api("/api/ref/claim", { initData: TG.initData })).then(r => {
+      if (r && r.ok && r.friends > 0) giveCoins(r.friends * reward, `🎉 ${r.friends} friend(s) joined! +${(r.friends * reward).toLocaleString("en-US")} coins`);
+    });
+  }
+
+  // Bonus tasks (Adsgram Task block)
+  const A = (cfg.ads && cfg.ads.adsgram) || {};
+  if (A.taskBlockId) {
+    const s = document.createElement("script");
+    s.src = "https://sad.adsgram.ai/js/sad.min.js";
+    s.onload = () => {
+      const box = document.getElementById("tasks");
+      const pay = A.taskReward || 300;
+      const t = document.createElement("adsgram-task");
+      t.className = "task";
+      t.setAttribute("data-block-id", A.taskBlockId);
+      t.innerHTML = `<span slot="reward">+${pay} 🪙</span><div slot="button">Go</div><div slot="claim">Claim</div><div slot="done">Done ✓</div>`;
+      t.addEventListener("reward", () => giveCoins(pay, `✅ Task done! +${pay} coins`));
+      const hide = () => { box.style.display = "none"; };
+      ["onBannerNotFound", "onError", "onTooLongSession"].forEach(ev => t.addEventListener(ev, hide));
+      box.appendChild(t);
+      box.style.display = "";
+    };
+    document.head.appendChild(s);
+  }
+
+  // Coin shop for Telegram Stars (needs the server, which creates the invoices)
+  if (API && (cfg.starsPacks || []).length) {
+    const shop = document.getElementById("shop");
+    shop.innerHTML = `<h3>⭐ Coin shop</h3><p>Buy coins with Telegram Stars and unlock skins and upgrades faster.</p>
+      <div class="packs">${cfg.starsPacks.map(p => `<button class="pack" data-id="${p.id}">${esc(p.label)}<b>🪙 ${p.coins.toLocaleString("en-US")}</b><span>⭐ ${p.stars}</span></button>`).join("")}</div>`;
+    shop.style.display = "";
+    shop.onclick = async (e) => {
+      const b = e.target.closest(".pack"); if (!b) return;
+      const pack = cfg.starsPacks.find(p => p.id === b.dataset.id);
+      const r = await api("/api/invoice", { initData: TG.initData, pack: pack.id });
+      if (!r.ok || !r.link) return toast("The shop is not available right now. Please try again later.");
+      TG.openInvoice(r.link, (status) => { if (status === "paid") giveCoins(pack.coins, `⭐ Thank you! +${pack.coins.toLocaleString("en-US")} coins`); });
+    };
+  }
+}
 </script>
 </body>
 </html>
