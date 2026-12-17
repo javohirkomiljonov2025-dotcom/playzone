@@ -131,7 +131,7 @@
         window.GD_OPTIONS = {
           gameId: a.gameId,
           onEvent(ev) {
-            if (ev.name === "SDK_GAME_PAUSE" && window.MUSIC) MUSIC.duck(true);
+            if (ev.name === "SDK_GAME_PAUSE") { if (window.MUSIC) MUSIC.duck(true); if (window.GB) { try { GB.pause(); } catch (e) {} } }
             if (ev.name === "SDK_REWARDED_WATCH_COMPLETE") rewardedDone = true;
             if (ev.name === "SDK_READY") ok();
           },
@@ -162,7 +162,7 @@
         window.SDK_OPTIONS = {
           gameId: a.gameId,
           onEvent(ev) {
-            if (ev.name === "SDK_GAME_PAUSE" && window.MUSIC) MUSIC.duck(true);
+            if (ev.name === "SDK_GAME_PAUSE") { if (window.MUSIC) MUSIC.duck(true); if (window.GB) { try { GB.pause(); } catch (e) {} } }
             if (ev.name === "SDK_GAME_START") { if (window.MUSIC) MUSIC.duck(false); if (done) { done(); done = null; } }
             if (ev.name === "SDK_READY") ok();
           },
