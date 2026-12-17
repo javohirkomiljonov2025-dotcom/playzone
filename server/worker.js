@@ -196,6 +196,10 @@ async function setup(url, env) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    // a pasted token can carry spaces or line breaks
+    env = { PZ: env.PZ, APP_URL: env.APP_URL, SITE_URL: env.SITE_URL, BOT_TOKEN: String(env.BOT_TOKEN || "").replace(/\s+/g, "") };
+    // token shape check that never reveals the token itself
+    if (url.pathname === "/check") return json({ hasToken: !!env.BOT_TOKEN, length: env.BOT_TOKEN.length, looksValid: /^\d+:[\w-]{30,}$/.test(env.BOT_TOKEN), botId: env.BOT_TOKEN.split(":")[0] });
     if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
     try {
       const body = req.method === "POST" && url.pathname !== "/tg" ? await req.json().catch(() => ({})) : {};

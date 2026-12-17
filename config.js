@@ -54,7 +54,9 @@ window.SITE_CONFIG = {
     adsgram: {
       interstitialBlockId: "int-65952", // "Interstitial" block ID from the Adsgram dashboard
       rewardedBlockId: "65953",         // "Rewarded" block ID from the Adsgram dashboard
-      taskBlockId: "task-65957",        // "Task" block ID (bonus tasks on the home page)
+      // "Task" block ID (bonus tasks on the home page). Leave empty until Adsgram
+      // shows the block as Active (new Task blocks go through moderation first): task-65957
+      taskBlockId: "",
       taskReward: 300,                  // coins for each completed task
     },
 

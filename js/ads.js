@@ -8,6 +8,21 @@
   const inTelegram = !!(window.Telegram && Telegram.WebApp && Telegram.WebApp.initData);
   const provider = (inTelegram && C.telegramProvider) || C.provider || "none";
 
+  // The Adsgram SDK reports setup problems (block in moderation, no ads ...) as a
+  // Telegram popup titled "AdsgramError". Players should never see those: drop them.
+  if (inTelegram) {
+    const isAdsErr = (type, data) => /popup/.test(type || "") && /AdsgramError/.test(typeof data === "string" ? data : JSON.stringify(data || ""));
+    const px = window.TelegramWebviewProxy;
+    if (px && typeof px.postEvent === "function") {
+      const orig = px.postEvent.bind(px);
+      try { px.postEvent = (type, data) => isAdsErr(type, data) ? undefined : orig(type, data); } catch (e) {}
+    }
+    if (window.external && typeof window.external.notify === "function") {
+      const origN = window.external.notify.bind(window.external);
+      try { window.external.notify = (msg) => { try { const m = JSON.parse(msg); if (isAdsErr(m.eventType, m.eventData)) return; } catch (e) {} origN(msg); }; } catch (e) {}
+    }
+  }
+
   function loadScript(src, attrs = {}) {
     return new Promise((ok, fail) => {
       const s = document.createElement("script");
