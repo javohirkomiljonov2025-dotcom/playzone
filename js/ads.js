@@ -123,6 +123,37 @@
       };
     })(),
 
+    // ---------------------------------------------------- GameDistribution (portal builds)
+    gamedistribution: (() => {
+      const a = C.gamedistribution || {};
+      let rewardedDone = false, ready = null;
+      const init = () => ready || (ready = new Promise((ok) => {
+        window.GD_OPTIONS = {
+          gameId: a.gameId,
+          onEvent(ev) {
+            if (ev.name === "SDK_GAME_PAUSE" && window.MUSIC) MUSIC.duck(true);
+            if (ev.name === "SDK_REWARDED_WATCH_COMPLETE") rewardedDone = true;
+            if (ev.name === "SDK_READY") ok();
+          },
+        };
+        loadScript("https://html5.api.gamedistribution.com/main.min.js", { id: "gamedistribution-jssdk" }).catch(ok);
+        setTimeout(ok, 6000);
+      }));
+      if (a.gameId) init();
+      const sdk = () => window.gdsdk;
+      return {
+        banner() {},
+        interstitial: () => init().then(() => sdk() ? sdk().showAd().catch(() => {}) : null),
+        rewarded: () => init().then(async () => {
+          if (!sdk()) return false;
+          rewardedDone = false;
+          try { await sdk().showAd("rewarded"); } catch (e) { return false; }
+          return rewardedDone;
+        }),
+        hasRewarded: !!a.gameId,
+      };
+    })(),
+
     // ---------------------------------------------------- Monetag
     monetag: (() => {
       const a = C.monetag || {};

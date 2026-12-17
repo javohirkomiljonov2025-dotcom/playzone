@@ -15,6 +15,8 @@
 //   GB.panel({ title, big, sub, html, play, buttons }), GB.toast(title, text), GB.submitScore(n)
 (function () {
   const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
+  // Build for game portals (GameDistribution ...): no links out of the game, no share
+  const PORTAL = !!(window.SITE_CONFIG || {}).portal;
   if (TG) { TG.ready(); TG.expand(); try { TG.disableVerticalSwipes(); } catch (e) {} }
 
   const COIN = '<i class="gb-coin"></i>';
@@ -389,7 +391,7 @@
     $("gb-mis").innerHTML = MS && o.missions ? missionsHTML(Array.isArray(o.missions) ? o.missions : []) : "";
     const lb = o.leaderboard !== false;
     $("gb-top").innerHTML = ""; $("gb-top").style.display = lb ? "" : "none";
-    $("gb-name").style.display = lb && !nick() ? "flex" : "none";
+    $("gb-name").style.display = lb && !nick() && API ? "flex" : "none";
     const pl = $("gb-play");
     pl.style.display = o.play ? "" : "none";
     pl.textContent = o.playLabel || "▶ Play";
@@ -416,7 +418,7 @@
       row.prepend(el);
     });
     $("gb-share").style.display = "none";
-    $("gb-home").style.display = o.home === false ? "none" : "";
+    $("gb-home").style.display = o.home === false || PORTAL ? "none" : "";
     layoutRow();
     ov.classList.add("on");
     ov.scrollTop = 0;
@@ -530,6 +532,7 @@
     ready = true;
     document.body.append(ov, pv, shopEl, toastEl);
     $("gb-home").onclick = $("gb-phome").onclick = () => { location.href = "../../"; };
+    if (PORTAL) $("gb-phome").style.display = "none";
     $("gb-save").onclick = async () => {
       const v = $("gb-nick").value.trim().slice(0, 20);
       if (!v) return;
@@ -544,7 +547,7 @@
     // Back link, pause and sound buttons in the HUD
     const hud = $("gb-hud");
     if (hud) {
-      const a = document.createElement("a"); a.href = "../../"; a.textContent = "←"; a.title = "All games"; hud.prepend(a);
+      if (!PORTAL) { const a = document.createElement("a"); a.href = "../../"; a.textContent = "←"; a.title = "All games"; hud.prepend(a); }
       const box = document.createElement("div"); box.className = "gb-hbtns"; box.id = "gb-hbtns";
       const m = document.createElement("button"); m.className = "gb-hb"; m.id = "gb-mute"; m.title = "Sound";
       m.textContent = muted ? "🔇" : "🔊";
@@ -621,7 +624,7 @@
         if (r.levelUp) sfx("clear");
       }
       // "Challenge friends" share link
-      if (lb > 0) {
+      if (lb > 0 && !PORTAL) {
         const name = document.title.split(" — ")[0];
         const SC = window.SITE_CONFIG || {};
         // Inside Telegram, share a link that opens this game in the Mini App and credits the invite
