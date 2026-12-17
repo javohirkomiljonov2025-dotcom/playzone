@@ -1,0 +1,845 @@
+{
+  "turbohighway": {
+    "name": "Turbo Highway 3D",
+    "categories": [
+      "Racing",
+      "3D",
+      "Arcade"
+    ],
+    "tags": [
+      "Racing",
+      "Car",
+      "Cars",
+      "Driving",
+      "3D",
+      "3D Games",
+      "endless",
+      "Traffic",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Turbo Highway 3D: A 3D traffic racer: weave through cars, drive against traffic for double points and fire up nitro. How to play: Hold the left or right side of the screen to steer (or use left right). Weave through traffic, drive on the left for x2 points, and hit NITRO (Space) after near misses! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Hold the left or right side of the screen to steer (or use left right). Weave through traffic, drive on the left for x2 points, and hit NITRO (Space) after near misses!",
+    "gamemonetize": {
+      "id": 97787,
+      "title": "Turbo Highway 3D"
+    }
+  },
+  "orbrush": {
+    "name": "Orb Rush 3D",
+    "categories": [
+      "3D",
+      "Arcade",
+      "Hypercasual"
+    ],
+    "tags": [
+      "3D",
+      "3D Games",
+      "Ball",
+      "Jump",
+      "Jumping",
+      "endless",
+      "Skill",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Orb Rush 3D: Roll an orb across a floating sky track. Jump gaps, ride launch pads and explore five zones. How to play: Drag left or right to steer the orb. Tap or swipe up to jump gaps and hurdles (or use left right and Space). Green pads launch you high, orange pads boost you! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Drag left or right to steer the orb. Tap or swipe up to jump gaps and hurdles (or use left right and Space). Green pads launch you high, orange pads boost you!",
+    "gamemonetize": {
+      "id": 97791,
+      "title": "Orb Rush 3D"
+    }
+  },
+  "citydash": {
+    "name": "City Dash 3D",
+    "categories": [
+      "3D",
+      "Arcade",
+      "Action"
+    ],
+    "tags": [
+      "3D",
+      "3D Games",
+      "Running",
+      "Runner",
+      "endless",
+      "city",
+      "Jump",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "City Dash 3D: A 3D endless runner through the city: switch lanes, jump, slide and grab power-ups. How to play: Swipe left right to switch lanes, up to jump, down to slide (or use the arrow keys). Dodge trucks, grab coins and power-ups! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Swipe left right to switch lanes, up to jump, down to slide (or use the arrow keys). Dodge trucks, grab coins and power-ups!",
+    "gamemonetize": {
+      "id": 97792,
+      "title": "City Dash 3D"
+    }
+  },
+  "galaxystrike": {
+    "name": "Galaxy Strike",
+    "categories": [
+      "Shooting",
+      "Action",
+      "Arcade"
+    ],
+    "tags": [
+      "Space",
+      "Shooter",
+      "Shooting",
+      "Alien",
+      "Spaceship",
+      "Boss",
+      "Action",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Galaxy Strike: A space shooter with waves of enemies, weapon upgrades and giant boss battles. How to play: Drag anywhere to fly — your ship fires on its own. Grab P to power up, S for a shield, and tap the bomb to clear the screen. A boss arrives every 5 waves! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Drag anywhere to fly — your ship fires on its own. Grab P to power up, S for a shield, and tap the bomb to clear the screen. A boss arrives every 5 waves!",
+    "gamemonetize": {
+      "id": 97806,
+      "title": "Galaxy Strike Boss Waves"
+    }
+  },
+  "gemquest": {
+    "name": "Gem Quest",
+    "categories": [
+      "Puzzle",
+      "Arcade"
+    ],
+    "tags": [
+      "Match 3",
+      "Match3",
+      "Jewel",
+      "Gems",
+      "Puzzle",
+      "Levels",
+      "Bejeweled",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Gem Quest: A match-3 adventure: 50 levels in 5 worlds with ice, stone, treasure chests and boosters. How to play: Swap neighbouring gems to line up 3 or more. Match 4 for a Line Gem, an L or T shape for a Bomb, and 5 in a row for a rainbow Prism! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Swap neighbouring gems to line up 3 or more. Match 4 for a Line Gem, an L or T shape for a Bomb, and 5 in a row for a rainbow Prism!",
+    "gamemonetize": {
+      "id": 97793,
+      "title": "Gem Quest"
+    }
+  },
+  "bamboochop": {
+    "name": "Bamboo Chop",
+    "categories": [
+      "Hypercasual",
+      "Arcade",
+      "Clicker"
+    ],
+    "tags": [
+      "Panda",
+      "Animal",
+      "Tap",
+      "Timing",
+      "Reflex",
+      "Hypercasual",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Bamboo Chop: Help the panda chop the bamboo. Tap left or right and dodge the thorny branches! How to play: Tap left or right to chop the bamboo. Don't stand under a thorny branch, and keep chopping before the timer runs out! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap left or right to chop the bamboo. Don't stand under a thorny branch, and keep chopping before the timer runs out!",
+    "gamemonetize": {
+      "id": 97794,
+      "title": "Bamboo Chop"
+    }
+  },
+  "dartorbit": {
+    "name": "Dart Orbit",
+    "categories": [
+      "Hypercasual",
+      "Arcade"
+    ],
+    "tags": [
+      "Darts",
+      "Knife",
+      "Tap",
+      "Timing",
+      "Boss",
+      "Skill",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Dart Orbit: Throw darts into a spinning planet without hitting the others. Beat the boss every 5 stages. How to play: Tap to throw darts into the spinning planet. Don't hit another dart! Crystals give +5, every 5th stage is a boss. Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap to throw darts into the spinning planet. Don't hit another dart! Crystals give +5, every 5th stage is a boss.",
+    "gamemonetize": {
+      "id": 97795,
+      "title": "Dart Orbit"
+    }
+  },
+  "skykick": {
+    "name": "Sky Kick",
+    "categories": [
+      "Sports",
+      "Soccer",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Soccer",
+      "Football",
+      "Ball",
+      "Tap",
+      "Sports",
+      "Skill",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Sky Kick: Tap the ball to keep it in the air. Centre kicks score double — mind the wind! How to play: Tap the ball to keep it in the air. Tap its side to send it the other way. Centre taps score double, stars give +3. Watch the wind! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap the ball to keep it in the air. Tap its side to send it the other way. Centre taps score double, stars give +3. Watch the wind!",
+    "gamemonetize": {
+      "id": 97796,
+      "title": "Sky Kick"
+    }
+  },
+  "hookswing": {
+    "name": "Hook Swing",
+    "categories": [
+      "Hypercasual",
+      "Arcade",
+      "Action"
+    ],
+    "tags": [
+      "Swing",
+      "Rope",
+      "hook",
+      "Physics",
+      "Skill",
+      "endless",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Hook Swing: Hold to hook a ring, swing and let go to fly. How far can you get over the sea? How to play: Hold to shoot your hook at the nearest ring and swing. Release at the right moment to fly far. Don't fall into the sea! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Hold to shoot your hook at the nearest ring and swing. Release at the right moment to fly far. Don't fall into the sea!",
+    "gamemonetize": {
+      "id": 97797,
+      "title": "Hook Swing"
+    }
+  },
+  "huehop": {
+    "name": "Hue Hop",
+    "categories": [
+      "Hypercasual",
+      "Arcade"
+    ],
+    "tags": [
+      "Color",
+      "Ball",
+      "Tap",
+      "Reflex",
+      "Hypercasual",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Hue Hop: Tap to change the ball's colour and land on matching tiles. It keeps getting faster! How to play: The ball hops by itself. Tap to switch its colour so it lands on a tile of the same colour. It gets faster! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. The ball hops by itself. Tap to switch its colour so it lands on a tile of the same colour. It gets faster!",
+    "gamemonetize": {
+      "id": 97798,
+      "title": "Hue Hop"
+    }
+  },
+  "snake": {
+    "name": "Snake",
+    "categories": [
+      "Arcade",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Snake",
+      "Classic",
+      "Retro",
+      "Fruit",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Snake: Eat fruit, grow longer and don't bite your own tail. How to play: Swipe or use the arrow keys. Golden fruit = +5! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Swipe or use the arrow keys. Golden fruit = +5!",
+    "gamemonetize": {
+      "id": 97807,
+      "title": "Snake Fruit Rush"
+    }
+  },
+  "stack": {
+    "name": "Stack Tower",
+    "categories": [
+      "Hypercasual",
+      "Arcade"
+    ],
+    "tags": [
+      "Stack",
+      "Tower",
+      "Block",
+      "Timing",
+      "Tap",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Stack Tower: Drop blocks with perfect timing and build the tallest tower. How to play: Tap to drop the block. Land 3 perfect drops in a row and the block grows! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap to drop the block. Land 3 perfect drops in a row and the block grows!",
+    "gamemonetize": {
+      "id": 97808,
+      "title": "Stack Tower Perfect Drop"
+    }
+  },
+  "quicktap": {
+    "name": "Quick Tap",
+    "categories": [
+      "Hypercasual",
+      "Clicker",
+      "Arcade"
+    ],
+    "tags": [
+      "Tap",
+      "Click",
+      "Clicker",
+      "Reflex",
+      "Speed",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Quick Tap: Tap the circles before they vanish — but avoid the bombs! How to play: Tap the colored circles before they vanish. Avoid the red X bombs! Late taps score more. Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap the colored circles before they vanish. Avoid the red X bombs! Late taps score more.",
+    "gamemonetize": {
+      "id": 97799,
+      "title": "Quick Tap"
+    }
+  },
+  "brickblast": {
+    "name": "Brick Blast",
+    "categories": [
+      "Arcade",
+      "Action"
+    ],
+    "tags": [
+      "Bricks",
+      "Breakout",
+      "Arkanoid",
+      "Ball",
+      "Classic",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Brick Blast: Bounce the ball, smash every brick and catch the power-ups. How to play: Move the paddle with your finger, tap to launch. Catch W, M, S and heart power-ups! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Move the paddle with your finger, tap to launch. Catch W, M, S and heart power-ups!",
+    "gamemonetize": {
+      "id": 97809,
+      "title": "Brick Blast Power Up"
+    }
+  },
+  "paperglide": {
+    "name": "Paper Glide",
+    "categories": [
+      "Hypercasual",
+      "Arcade"
+    ],
+    "tags": [
+      "airplane",
+      "Plane",
+      "Flying",
+      "fly",
+      "Cave",
+      "endless",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Paper Glide: Hold to climb, release to dive. Fly as far as you can through the cave. How to play: Hold the screen (or Space) to climb, let go to dive. Collect stars for bonus points! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Hold the screen (or Space) to climb, let go to dive. Collect stars for bonus points!",
+    "gamemonetize": {
+      "id": 97810,
+      "title": "Paper Glide Cave Flight"
+    }
+  },
+  "memoryflip": {
+    "name": "Memory Flip",
+    "categories": [
+      "Puzzle",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Memory",
+      "Cards",
+      "Card",
+      "Matching",
+      "Brain",
+      "Logic",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Memory Flip: Flip the cards and find every pair before time runs out. How to play: Remember the cards, then find every pair before time runs out. Matches in a row give combo points! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Remember the cards, then find every pair before time runs out. Matches in a row give combo points!",
+    "gamemonetize": {
+      "id": 97811,
+      "title": "Memory Flip Pairs"
+    }
+  },
+  "bugsmash": {
+    "name": "Bug Smash",
+    "categories": [
+      "Hypercasual",
+      "Clicker",
+      "Arcade"
+    ],
+    "tags": [
+      "Bug",
+      "Insect",
+      "Whack",
+      "Tap",
+      "Reflex",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Bug Smash: Smash the bugs popping out of the ground. Leave the bees alone! How to play: Tap the bugs as they pop up. A cricket gives +5! Every 5 hits in a row multiplies points. Don't tap the bee (-5 s)! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap the bugs as they pop up. A cricket gives +5! Every 5 hits in a row multiplies points. Don't tap the bee (-5 s)!",
+    "gamemonetize": {
+      "id": 97800,
+      "title": "Bug Smash"
+    }
+  },
+  "neondash": {
+    "name": "Neon Dash",
+    "categories": [
+      "Arcade",
+      "Hypercasual",
+      "Action"
+    ],
+    "tags": [
+      "Neon",
+      "Runner",
+      "Running",
+      "Jump",
+      "Geometry",
+      "dash",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Neon Dash: Run, jump and double-jump over neon obstacles. How to play: Tap to jump, tap again in the air to double-jump. Dodge spikes, walls and saws — grab gems! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap to jump, tap again in the air to double-jump. Dodge spikes, walls and saws — grab gems!",
+    "gamemonetize": {
+      "id": 97812,
+      "title": "Neon Dash Double Jump"
+    }
+  },
+  "mathrush": {
+    "name": "Math Rush",
+    "categories": [
+      "Puzzle",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Math",
+      "Educational",
+      "Brain",
+      "Numbers",
+      "Quiz",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Math Rush: True or false? Answer quick maths before the timer runs out. How to play: Is the equation true or false? Tap the tick or the cross before the bar runs out. It gets faster! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Is the equation true or false? Tap the tick or the cross before the bar runs out. It gets faster!",
+    "gamemonetize": {
+      "id": 97813,
+      "title": "Math Rush True or False"
+    }
+  },
+  "stardodge": {
+    "name": "Star Dodge",
+    "categories": [
+      "Arcade",
+      "Action"
+    ],
+    "tags": [
+      "Space",
+      "Spaceship",
+      "Asteroid",
+      "Avoid",
+      "Stars",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Star Dodge: Steer your ship through an asteroid storm and collect stars. How to play: Drag anywhere to steer (or arrow keys). Dodge asteroids, grab stars and shields! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Drag anywhere to steer (or arrow keys). Dodge asteroids, grab stars and shields!",
+    "gamemonetize": {
+      "id": 97814,
+      "title": "Star Dodge Asteroid Storm"
+    }
+  },
+  "gridblocks": {
+    "name": "Grid Blocks",
+    "categories": [
+      "Puzzle",
+      "Arcade"
+    ],
+    "tags": [
+      "Block",
+      "Blocks",
+      "Puzzle",
+      "Logic",
+      "Tetris",
+      "Brain",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Grid Blocks: Drag the pieces onto the board and clear full rows and columns. How to play: Drag pieces onto the board. Fill a whole row or column to clear it — clear several at once for big combos! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Drag pieces onto the board. Fill a whole row or column to clear it — clear several at once for big combos!",
+    "gamemonetize": {
+      "id": 97801,
+      "title": "Grid Blocks"
+    }
+  },
+  "skybounce": {
+    "name": "Sky Bounce",
+    "categories": [
+      "Arcade",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Jump",
+      "Jumping",
+      "Bounce",
+      "Doodle",
+      "Clouds",
+      "endless",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Sky Bounce: Bounce from cloud to cloud and climb as high as you can. How to play: Hold the left or right side of the screen to move. Green springs launch you high — grey clouds break! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Hold the left or right side of the screen to move. Green springs launch you high — grey clouds break!",
+    "gamemonetize": {
+      "id": 97815,
+      "title": "Sky Bounce Clouds"
+    }
+  },
+  "bubblepop": {
+    "name": "Bubble Pop",
+    "categories": [
+      "Puzzle",
+      "Arcade"
+    ],
+    "tags": [
+      "Bubble",
+      "Bubble Shooter",
+      "Match 3",
+      "Shooter",
+      "Puzzle",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Bubble Pop: Aim, shoot and match 3 bubbles. Drop whole clusters for huge combos. How to play: Drag to aim, release to shoot. Match 3+ colours. Bubbles left hanging fall for double points! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Drag to aim, release to shoot. Match 3+ colours. Bubbles left hanging fall for double points!",
+    "gamemonetize": {
+      "id": 97816,
+      "title": "Bubble Pop Clusters"
+    }
+  },
+  "airhockey": {
+    "name": "Air Hockey",
+    "categories": [
+      "Sports",
+      "Arcade"
+    ],
+    "tags": [
+      "Hockey",
+      "Air Hockey",
+      "Sports",
+      "Table",
+      "Duel",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Air Hockey: Beat the CPU in a fast table duel. Every win makes it stronger. How to play: Drag your green mallet to hit the puck into the CPU's goal. First to 5 wins — then the CPU gets faster! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Drag your green mallet to hit the puck into the CPU's goal. First to 5 wins — then the CPU gets faster!",
+    "gamemonetize": {
+      "id": 97817,
+      "title": "Air Hockey Duel CPU"
+    }
+  },
+  "hoopshot": {
+    "name": "Hoop Shot",
+    "categories": [
+      "Sports",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Basketball",
+      "Ball",
+      "Sports",
+      "Shooting",
+      "Swipe",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Hoop Shot: Flick to shoot. Swish for bonus points and get on fire! How to play: Swipe up to shoot. Clean swish = +3, 3 in a row = on fire for double points. 3 misses and you're out! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Swipe up to shoot. Clean swish = +3, 3 in a row = on fire for double points. 3 misses and you're out!",
+    "gamemonetize": {
+      "id": 97802,
+      "title": "Hoop Shot"
+    }
+  },
+  "laneracer": {
+    "name": "Lane Racer",
+    "categories": [
+      "Racing",
+      "Arcade"
+    ],
+    "tags": [
+      "Racing",
+      "Car",
+      "Cars",
+      "Driving",
+      "Traffic",
+      "endless",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Lane Racer: Weave through traffic at full speed and nail near misses. How to play: Tap left/right (or swipe) to change lanes. Grab coins and squeeze past cars for near-miss bonuses! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap left/right (or swipe) to change lanes. Grab coins and squeeze past cars for near-miss bonuses!",
+    "gamemonetize": {
+      "id": 97803,
+      "title": "Lane Racer"
+    }
+  },
+  "minigolf": {
+    "name": "Mini Golf",
+    "categories": [
+      "Sports",
+      "Puzzle"
+    ],
+    "tags": [
+      "Golf",
+      "Mini Golf",
+      "Sports",
+      "Ball",
+      "Physics",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Mini Golf: Nine tricky holes with water, sand and moving walls. Go for a hole in one! How to play: Pull back anywhere and release to putt — like a slingshot. Avoid water, sand slows you down. Under par = big points! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Pull back anywhere and release to putt — like a slingshot. Avoid water, sand slows you down. Under par = big points!",
+    "gamemonetize": {
+      "id": 97818,
+      "title": "Mini Golf Nine Holes"
+    }
+  },
+  "colorsort": {
+    "name": "Color Sort",
+    "categories": [
+      "Puzzle",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Sort",
+      "Sorting",
+      "Color",
+      "Ball",
+      "Logic",
+      "Brain",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Color Sort: Pour the balls between tubes until every tube holds one colour. How to play: Tap a tube, then tap another to pour. Balls only stack on the same colour. Sort every tube before time runs out! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Tap a tube, then tap another to pour. Balls only stack on the same colour. Sort every tube before time runs out!",
+    "gamemonetize": {
+      "id": 97819,
+      "title": "Color Sort Tubes"
+    }
+  },
+  "bullseye": {
+    "name": "Bullseye",
+    "categories": [
+      "Sports",
+      "Shooting",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Archery",
+      "Bow",
+      "arrow",
+      "Target",
+      "Shooting",
+      "Sports",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Bullseye: Draw your bow, read the wind and hit the centre of the target. How to play: Pull back and release to shoot — like a slingshot. Mind the wind! Centre = 10 points, 2 bullseyes in a row double up. Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Pull back and release to shoot — like a slingshot. Mind the wind! Centre = 10 points, 2 bullseyes in a row double up.",
+    "gamemonetize": {
+      "id": 97804,
+      "title": "Bullseye"
+    }
+  },
+  "echopads": {
+    "name": "Echo Pads",
+    "categories": [
+      "Puzzle",
+      "Hypercasual"
+    ],
+    "tags": [
+      "Memory",
+      "Music",
+      "Simon",
+      "Brain",
+      "Pattern",
+      "1 Player",
+      "HTML5",
+      "Mobile",
+      "Highscore",
+      "Casual",
+      "Fun",
+      "Arcade"
+    ],
+    "desc": "Echo Pads: Watch, listen and repeat the growing pattern of lights and notes. How to play: Watch and listen to the pattern, then tap the pads in the same order. One more note every round! Complete daily missions, earn coins, beat your best score and play again. Short runs that are easy to learn and hard to master. Works on desktop and mobile.",
+    "controls": "Mouse or touch. Watch and listen to the pattern, then tap the pads in the same order. One more note every round!",
+    "gamemonetize": {
+      "id": 97805,
+      "title": "Echo Pads"
+    }
+  }
+}
