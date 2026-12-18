@@ -2,6 +2,10 @@ name = "playzone"
 main = "worker.js"
 compatibility_date = "2026-12-01"
 
+# Reminders every hour 13:00–17:00 UTC (18:00–22:00 in Tashkent); Monday 00:05 UTC pays tournament prizes
+[triggers]
+crons = ["0 13-17 * * *", "5 0 * * 1"]
+
 [vars]
 APP_URL = "https://t.me/Daily_GamesBot/play"
 SITE_URL = "https://javohirkomiljonov2025-dotcom.github.io/playzone/"

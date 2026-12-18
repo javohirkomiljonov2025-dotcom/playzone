@@ -18,6 +18,9 @@ window.SITE_CONFIG = {
   // Coins a player gets for each friend who joins through their invite link
   inviteReward: 500,
 
+  // Welcome bonus for a new player who joins through a friend's invite link
+  inviteWelcome: 300,
+
   // Coin packs sold for Telegram Stars (prices must match server/worker.js)
   starsPacks: [
     { id: "coins_s", stars: 25, coins: 3000, label: "Small pack" },

@@ -95,6 +95,16 @@
   .pack{background:#ffffff0d;border:1px solid #ffffff1a;border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;color:#fff;font:600 12px system-ui}
   .pack b{display:block;font-size:16px;margin:2px 0}
   .pack span{display:inline-block;margin-top:6px;background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600;border-radius:9px;padding:4px 10px;font-weight:900}
+  .quest{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .quest .qt{flex:1;min-width:0;font-size:14px;font-weight:600}
+  .quest .qb{height:6px;border-radius:3px;background:#ffffff1a;overflow:hidden;margin-top:5px}
+  .quest .qb i{display:block;height:100%;background:linear-gradient(90deg,#06d6a0,#118ab2)}
+  .quest .btn{padding:7px 12px;font-size:13px}
+  .quest .btn:disabled{background:#ffffff1a;color:#fff;opacity:.6;cursor:default}
+  .tour{background:linear-gradient(135deg,#5a1e3a,#1b2045)}
+  .tour .lb{margin-top:10px;font-size:14px}
+  .tour .lb div{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #ffffff10}
+  .tour .lb div.me{color:#ffd23f;font-weight:800}
   adsgram-task.task{display:block;margin-top:10px;--adsgram-task-font-size:14px;--adsgram-task-icon-size:40px;--adsgram-task-icon-border-radius:10px;--adsgram-task-button-width:84px}
   adsgram-task [slot]{border-radius:10px;padding:7px 10px;font:800 13px system-ui;text-align:center}
   adsgram-task [slot=reward]{padding:0;color:#ffd23f}
@@ -121,6 +131,8 @@
   <div class="ad" id="ad-top"></div>
 
   <div class="daily" id="daily"></div>
+  <div class="box" id="quests"></div>
+  <div class="box tour" id="tourney" style="display:none"></div>
   <div class="box tgx" id="invite"></div>
   <div class="box tgx" id="tasks" style="display:none">
     <h3>✅ Bonus tasks</h3><p>Complete a task and get coins.</p>
@@ -232,8 +244,24 @@ function renderWallet(pop) {
   w.textContent = PROFILE.coins().toLocaleString("en-US");
   if (pop) { w.parentElement.animate([{ transform: "scale(1)" }, { transform: "scale(1.25)" }, { transform: "scale(1)" }], { duration: 450 }); }
 }
-renderDaily(); renderWallet();
-addEventListener("pageshow", () => { renderWallet(); renderDaily(); });
+// Daily quests
+function renderQuests() {
+  const Q = PROFILE.quests();
+  const left = Q.list.filter(t => !t.claimed).length;
+  document.getElementById("quests").innerHTML = `<div class="row"><div style="font-size:28px">✅</div>
+      <div class="grow"><h3>Daily quests</h3><p>${left ? `Finish all three for a +${Q.bonus} bonus. New quests every day.` : "All done for today! New quests tomorrow."}</p></div></div>` +
+    Q.list.map(t => `<div class="quest"><div class="qt">${esc(t.text)} <span style="opacity:.6">${t.have}/${t.need}</span>
+        <div class="qb"><i style="width:${Math.round(t.have / t.need * 100)}%"></i></div></div>
+      <button class="btn gold" data-q="${t.id}"${t.done && !t.claimed ? "" : " disabled"}>${t.claimed ? "✔" : `+${t.reward}`}</button></div>`).join("");
+}
+document.getElementById("quests").onclick = e => {
+  const b = e.target.closest("[data-q]"); if (!b || b.disabled) return;
+  const got = PROFILE.claimQuest(b.dataset.q);
+  if (got) { renderQuests(); renderWallet(true); }
+};
+
+renderDaily(); renderWallet(); renderQuests();
+addEventListener("pageshow", () => { renderWallet(); renderDaily(); renderQuests(); loadTourney(); });
 
 // Inside Telegram: hide the "open bot" promo and use Telegram theme behaviour
 const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;
@@ -270,6 +298,29 @@ const api = (path, body) => !API ? Promise.resolve({ ok: false }) :
 const toast = (t) => { if (TG && TG.showAlert) TG.showAlert(t); else alert(t); };
 const giveCoins = (n, why) => { PROFILE.addCoins(n); renderWallet(true); if (why) toast(why); };
 
+// Weekly tournament: one game of the week, top 3 Telegram players win coins
+function loadTourney() {
+  if (!API) return;
+  api(`/api/week?initData=${encodeURIComponent(TG ? TG.initData : "")}`).then(w => {
+    const el = document.getElementById("tourney");
+    if (!w || !w.ok) { el.style.display = "none"; return; }
+    const g = GAMES.find(x => x.id === w.game) || { title: w.game, emoji: "🏆" };
+    const days = Math.max(1, Math.ceil((w.endsAt - Date.now()) / 86400000));
+    const medal = ["🥇", "🥈", "🥉"];
+    const rows = w.top.slice(0, 5).map(r => `<div class="${r.me ? "me" : ""}"><span>${medal[r.pos - 1] || r.pos + "."} ${esc(r.name)}</span><span>${r.score.toLocaleString("en-US")}</span></div>`).join("");
+    const mine = w.me && w.me.pos > 5 ? `<div class="me"><span>${w.me.pos}. You</span><span>${w.me.score.toLocaleString("en-US")}</span></div>` : "";
+    const joinTg = cfg.telegramBot && cfg.telegramApp ? `https://t.me/${cfg.telegramBot}/${cfg.telegramApp}?startapp=g-${w.game}` : "";
+    el.innerHTML = `<div class="row"><div style="font-size:30px">🏆</div>
+        <div class="grow"><h3>Weekly tournament: ${esc(g.title)}</h3>
+        <p>${days} day(s) left · prizes 🪙 ${w.prizes.map(p => p.toLocaleString("en-US")).join(" / ")}${TG ? "" : " · Telegram players only"}</p></div>
+        ${TG ? `<a class="btn" href="games/${w.game}/" style="text-decoration:none">▶ Play</a>` : joinTg ? `<a class="btn" href="${joinTg}" target="_blank" rel="noopener" style="text-decoration:none">✈️ Join</a>` : ""}</div>
+      <div class="lb">${rows || '<div><span style="opacity:.7">No scores yet — be the first!</span></div>'}${mine}</div>`;
+    el.style.display = "";
+  });
+}
+// the game list is needed for the title, so wait for it
+(function waitGames() { if (GAMES.length) loadTourney(); else setTimeout(waitGames, 150); })();
+
 if (TG) {
   const me = TG.initDataUnsafe.user || {};
   const appLink = cfg.telegramBot && cfg.telegramApp ? `https://t.me/${cfg.telegramBot}/${cfg.telegramApp}` : "";
@@ -282,7 +333,15 @@ if (TG) {
   sessionStorage.setItem("pz:started", "1");
   // register the invite before anything else, so the server still sees this player as new
   const refDone = firstOpen && ref && String(me.id) !== ref ? api("/api/ref", { initData: TG.initData, ref }) : Promise.resolve();
+  // a new player who came through an invite gets a welcome bonus
+  const welcome = cfg.inviteWelcome || 300;
+  refDone.then(r => { if (r && r.ok) giveCoins(welcome, `🎁 Welcome to PlayZone! +${welcome} coins from your friend's invite`); });
   if (firstOpen && game) refDone.then(() => { location.href = "games/" + game + "/"; });
+
+  // mark the player active today (no reminder today) and collect tournament prizes
+  if (firstOpen && API) api("/api/hello", { initData: TG.initData }).then(r => {
+    if (r && r.ok && r.prize > 0) giveCoins(r.prize, `🏆 Tournament prize! +${r.prize.toLocaleString("en-US")} coins`);
+  });
 
   // Invite friends
   if (appLink) {

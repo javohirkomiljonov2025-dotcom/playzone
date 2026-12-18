@@ -618,7 +618,7 @@
       if (o.coins != null) renderEarn(earned);
       // XP, level and streak
       if (window.PROFILE) {
-        const r = PROFILE.finished(gameId, lb, lb > prev);
+        const r = PROFILE.finished(gameId, lb, lb > prev, prev > 0 && lb > prev);
         $("gb-xp").innerHTML = `<span class="gb-xp">+${r.gain} XP${r.streak > 1 ? ` · 🔥 ${r.streak}-day streak` : ""}</span>` +
           (r.levelUp ? `<div class="gb-xp" style="background:#06d6a033;color:#06d6a0">⬆️ Level ${r.level}!</div>` : "");
         if (r.levelUp) sfx("clear");
@@ -645,6 +645,7 @@
       renderTop(null);
       const res = await submit(lb);
       if (res && res.ok && res.rank) $("gb-sub").textContent += ` · Rank #${res.rank}`;
+      if (res && res.ok && res.weekRank) $("gb-sub").textContent += ` · 🏆 Tournament #${res.weekRank}`;
       renderTop(await loadTop());
     },
 

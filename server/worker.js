@@ -2,8 +2,11 @@
 //   /api/score, /api/top     leaderboard per game
 //   /api/ref, /api/ref/claim  friend invites (coins for the inviter)
 //   /api/invoice              Telegram Stars invoice for a coin pack
-//   /tg                       Telegram bot webhook (/start, payments)
+//   /api/week                 this week's tournament (game, top 10, my place)
+//   /api/hello                app opened: marks the player active, pays out tournament prizes
+//   /tg                       Telegram bot webhook (/start, /top, /invite, /stop, payments)
 //   /setup                    points the bot's webhook at this worker
+//   cron                      daily reminders, weekly tournament prizes
 //
 // Settings (Cloudflare dashboard or wrangler):
 //   BOT_TOKEN   secret — the bot token from @BotFather (never put it in this file)
@@ -52,10 +55,15 @@ async function tgUser(initData, token) {
 const webhookSecret = async (token) => hex(await hmac("pz-webhook", token)).slice(0, 48);
 
 async function bot(env, method, body) {
-  const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
-  return r.json();
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/${method}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    return await r.json();
+  } catch (e) {
+    return { ok: false, description: "telegram unreachable" };
+  }
 }
 
 // ------------------------------------------------------------------ leaderboard
@@ -87,7 +95,124 @@ async function score(body, env) {
   const kept = list.slice(0, TOP_KEEP);
   await env.PZ.put("lb:" + game, JSON.stringify(kept));
   const rank = kept.findIndex((r) => r.id === me.id) + 1;
-  return json({ ok: true, rank: rank || null });
+  // the weekly tournament counts Telegram players only (prizes are paid to their Telegram account)
+  let weekRank = null;
+  const wk = weekKey();
+  if (me.id.startsWith("tg") && game === weekGame(wk)) {
+    const wl = (await env.PZ.get("wk:" + wk, "json")) || [];
+    const j = wl.findIndex((r) => r.id === me.id);
+    if (j >= 0) { wl[j].name = me.name; if (s > wl[j].score) wl[j].score = s; }
+    else wl.push({ id: me.id, name: me.name, score: s });
+    wl.sort((a, b) => b.score - a.score);
+    const wkept = wl.slice(0, TOP_KEEP);
+    await env.PZ.put("wk:" + wk, JSON.stringify(wkept));
+    weekRank = wkept.findIndex((r) => r.id === me.id) + 1 || null;
+  }
+  return json({ ok: true, rank: rank || null, weekRank });
+}
+
+// ------------------------------------------------------------------ weekly tournament
+// One "game of the week", Monday 00:00 UTC to Monday 00:00 UTC. Top 3 Telegram players win coins.
+const WEEK_GAMES = ["snake", "stack", "turbohighway", "bubblepop", "neondash", "galaxystrike", "citydash", "brickblast", "orbrush", "laneracer", "skybounce", "gemquest"];
+const PRIZES = [5000, 3000, 1500];
+const DAY = 86400000;
+function weekStart(t = Date.now()) {
+  const d = new Date(t);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+}
+const weekKey = (t) => new Date(weekStart(t)).toISOString().slice(0, 10);
+const weekGame = (wk) => WEEK_GAMES[Math.floor(Date.parse(wk) / (7 * DAY)) % WEEK_GAMES.length];
+const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+
+async function week(url, env, ctx) {
+  const wk = weekKey();
+  // backup for the Monday cron: pay last week's prizes in the background, never delay the answer
+  ctx.waitUntil(settleWeek(env, weekKey(Date.now() - 7 * DAY)));
+  const me = await who({ initData: url.searchParams.get("initData") }, env);
+  const list = (await env.PZ.get("wk:" + wk, "json")) || [];
+  const mi = me ? list.findIndex((r) => r.id === me.id) : -1;
+  return json({
+    ok: true, week: wk, game: weekGame(wk), endsAt: weekStart() + 7 * DAY, prizes: PRIZES, players: list.length,
+    top: list.slice(0, 10).map((r, i) => ({ pos: i + 1, name: r.name, score: r.score, me: !!me && r.id === me.id })),
+    me: mi >= 0 ? { pos: mi + 1, score: list[mi].score } : null,
+  });
+}
+
+// Pays the prizes of a finished week once: coins wait in "prize:<id>" until the winner opens the app
+async function settleWeek(env, wk) {
+  if (await env.PZ.get("wkdone:" + wk)) return;
+  await env.PZ.put("wkdone:" + wk, "1");
+  const list = (await env.PZ.get("wk:" + wk, "json")) || [];
+  const game = weekGame(wk);
+  for (let i = 0; i < Math.min(PRIZES.length, list.length); i++) {
+    const uid = list[i].id.slice(2);
+    const have = +((await env.PZ.get("prize:" + uid)) || 0);
+    await env.PZ.put("prize:" + uid, String(have + PRIZES[i]));
+    await bot(env, "sendMessage", {
+      chat_id: uid,
+      text: `${["🥇", "🥈", "🥉"][i]} You finished #${i + 1} in last week's ${GAME_NAMES[game] || game} tournament!\n\n🪙 ${PRIZES[i].toLocaleString("en-US")} coins are waiting for you. Open PlayZone to collect them.`,
+      reply_markup: { inline_keyboard: [[{ text: "🎁 Collect prize", url: env.APP_URL || DEFAULT_APP_URL }]] },
+    }).catch(() => {});
+  }
+}
+const GAME_NAMES = { snake: "Snake", stack: "Stack Tower", turbohighway: "Turbo Highway 3D", bubblepop: "Bubble Pop", neondash: "Neon Dash", galaxystrike: "Galaxy Strike", citydash: "City Dash 3D", brickblast: "Brick Blast", orbrush: "Orb Rush 3D", laneracer: "Lane Racer", skybounce: "Sky Bounce", gemquest: "Gem Quest" };
+
+// ------------------------------------------------------------------ active players and reminders
+// "u:<chat id>" exists for everyone who pressed /start. Its metadata: o = last day the app was
+// opened, r = last day a reminder was sent, s = 0 after /stop.
+async function hello(body, env) {
+  const u = await tgUser(body.initData, env.BOT_TOKEN);
+  if (!u) return json({ ok: false });
+  const today = dayKey();
+  const cur = await env.PZ.getWithMetadata("u:" + u.id);
+  if (cur.value !== null && (cur.metadata || {}).o !== today) {
+    await env.PZ.put("u:" + u.id, "", { metadata: { ...(cur.metadata || {}), o: today } });
+  }
+  const prize = +((await env.PZ.get("prize:" + u.id)) || 0);
+  if (prize > 0) await env.PZ.delete("prize:" + u.id);
+  return json({ ok: true, prize });
+}
+
+async function remember(env, from) {
+  const cur = await env.PZ.getWithMetadata("u:" + from.id);
+  const meta = { ...(cur.metadata || {}), n: cleanName(from.first_name), s: 1 };
+  await env.PZ.put("u:" + from.id, "", { metadata: meta });
+}
+
+const REMINDERS = [
+  "🎁 Your daily reward is ready! Come back and keep your streak going.",
+  "🔥 Don't lose your streak! One quick game keeps it alive.",
+  "✅ New daily quests are waiting — finish all three for a bonus.",
+  "🏆 The weekly tournament is on. Can you make the top 3?",
+];
+// Free Workers plans allow 50 outgoing requests per run, so each hourly run sends up to 40
+async function remind(env) {
+  const today = dayKey();
+  const wk = weekKey(), game = weekGame(wk);
+  const board = (await env.PZ.get("wk:" + wk, "json")) || [];
+  let sent = 0, cursor;
+  do {
+    const page = await env.PZ.list({ prefix: "u:", cursor });
+    for (const k of page.keys) {
+      const m = k.metadata || {};
+      if (m.s === 0 || m.o === today || m.r === today) continue;
+      if (sent >= 40) return sent;
+      const id = k.name.slice(2);
+      const pos = board.findIndex((r) => r.id === "tg" + id);
+      const text = pos >= 0
+        ? `🏆 You are #${pos + 1} in this week's ${GAME_NAMES[game] || game} tournament. Play now to stay in front!`
+        : REMINDERS[(Date.parse(today) / DAY + +id) % REMINDERS.length];
+      const r = await bot(env, "sendMessage", {
+        chat_id: id, text: `${m.n ? "Hey " + m.n + "! " : ""}${text}\n\n(Send /stop to turn off reminders.)`,
+        reply_markup: { inline_keyboard: [[{ text: "🎮 Play now", url: env.APP_URL || DEFAULT_APP_URL }]] },
+      }).catch(() => ({ ok: false }));
+      sent++;
+      if (r && r.error_code === 403) await env.PZ.delete(k.name);         // the player blocked the bot
+      else await env.PZ.put(k.name, "", { metadata: { ...m, r: today } });
+    }
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  return sent;
 }
 
 async function top(url, env) {
@@ -161,18 +286,41 @@ async function webhook(req, env) {
   if (m && typeof m.text === "string") {
     const cmd = m.text.split(/[\s@]/)[0];
     const play = { inline_keyboard: [[{ text: "🎮 Play now", web_app: { url: env.SITE_URL || DEFAULT_SITE_URL } }]] };
+    const appUrl = env.APP_URL || DEFAULT_APP_URL;
+    const say = (text, markup = play) => bot(env, "sendMessage", { chat_id: m.chat.id, text, reply_markup: markup });
+    const isPrivate = m.chat.type === "private";
     if (cmd === "/start") {
       const arg = m.text.split(" ")[1] || "";
-      const app = (env.APP_URL || DEFAULT_APP_URL) + (arg ? "?startapp=" + encodeURIComponent(arg) : "");
-      await bot(env, "sendMessage", {
-        chat_id: m.chat.id,
-        text: `👋 Hi ${m.from.first_name || ""}! Welcome to PlayZone.\n\n🎮 30 free mini games: arcade, puzzle and reflex.\n🏆 Beat your friends on the leaderboards.\n🎁 Claim a daily reward every day.\n\nTap the button below to start playing!`,
-        reply_markup: arg ? { inline_keyboard: [[{ text: "🎮 Play now", url: app }]] } : play,
-      });
+      if (isPrivate) await remember(env, m.from);
+      const wk = weekKey(), game = weekGame(wk);
+      // an invite or game link from /start keeps its parameter when it opens the Mini App
+      const app = appUrl + (arg ? "?startapp=" + encodeURIComponent(arg) : "");
+      await say(`👋 Hi ${m.from.first_name || ""}! Welcome to PlayZone.\n\n🎮 30 free mini games: arcade, puzzle and reflex.\n🎁 Daily rewards and daily quests.\n🏆 This week's tournament: ${GAME_NAMES[game] || game} — top 3 win up to ${PRIZES[0].toLocaleString("en-US")} coins.\n👥 /invite friends and get coins for each one.\n\nTap the button below to start playing!`,
+        arg ? { inline_keyboard: [[{ text: "🎮 Play now", url: app }]] } : play);
+    } else if (cmd === "/top") {
+      const wk = weekKey(), game = weekGame(wk);
+      const list = (await env.PZ.get("wk:" + wk, "json")) || [];
+      const left = Math.max(1, Math.ceil((weekStart() + 7 * DAY - Date.now()) / DAY));
+      const medal = ["🥇", "🥈", "🥉"];
+      const rows = list.slice(0, 10).map((r, i) => `${medal[i] || i + 1 + "."} ${r.name} — ${r.score.toLocaleString("en-US")}`).join("\n");
+      const mine = list.findIndex((r) => r.id === "tg" + m.from.id);
+      await say(`🏆 Weekly tournament: ${GAME_NAMES[game] || game}\n⏳ ${left} day(s) left · prizes 🪙 ${PRIZES.map((p) => p.toLocaleString("en-US")).join(" / ")}\n\n${rows || "No scores yet — be the first!"}${mine >= 10 ? `\n…\n${mine + 1}. You — ${list[mine].score.toLocaleString("en-US")}` : ""}`,
+        { inline_keyboard: [[{ text: `🎮 Play ${GAME_NAMES[game] || game}`, url: appUrl + "?startapp=g-" + game }]] });
+    } else if (cmd === "/invite") {
+      const link = appUrl + "?startapp=r" + m.from.id;
+      await say(`👥 Invite friends to PlayZone!\n\nYou get 🪙 500 coins for every friend who joins, and they get a welcome bonus too.\n\nYour link:\n${link}`,
+        { inline_keyboard: [[{ text: "📤 Share with friends", url: "https://t.me/share/url?url=" + encodeURIComponent(link) + "&text=" + encodeURIComponent("🎮 30 free mini games right inside Telegram. Join me on PlayZone!") }]] });
+    } else if (cmd === "/stop" && isPrivate) {
+      const cur = await env.PZ.getWithMetadata("u:" + m.from.id);
+      if (cur.value !== null) await env.PZ.put("u:" + m.from.id, "", { metadata: { ...(cur.metadata || {}), s: 0 } });
+      await say("🔕 Reminders are off. Send /notify to turn them back on.");
+    } else if (cmd === "/notify" && isPrivate) {
+      await remember(env, m.from);
+      await say("🔔 Reminders are on. You will get at most one message a day.");
     } else if (cmd === "/paysupport") {
-      await bot(env, "sendMessage", { chat_id: m.chat.id, text: "💬 Payment support: describe the problem in a reply to this message (include the date and the pack you bought). We will check it and refund if something went wrong." });
+      await say("💬 Payment support: describe the problem in a reply to this message (include the date and the pack you bought). We will check it and refund if something went wrong.", undefined);
     } else if (cmd === "/help") {
-      await bot(env, "sendMessage", { chat_id: m.chat.id, text: "🎮 Tap «Play» to open the games.\n/start — main menu\n/paysupport — help with a purchase", reply_markup: play });
+      await say("🎮 Tap «Play» to open the games.\n/start — main menu\n/top — weekly tournament\n/invite — invite friends for coins\n/stop — turn off reminders\n/paysupport — help with a purchase");
     }
   }
   return new Response("ok");
@@ -187,14 +335,18 @@ async function setup(url, env) {
   });
   await bot(env, "setMyCommands", { commands: [
     { command: "start", description: "Play the games" },
+    { command: "top", description: "Weekly tournament" },
+    { command: "invite", description: "Invite friends for coins" },
     { command: "help", description: "How to play" },
+    { command: "stop", description: "Turn off reminders" },
     { command: "paysupport", description: "Help with a purchase" },
   ] });
-  return json({ ok: !!r.ok, webhook: hook, telegram: r.description });
+  const menu = await bot(env, "setChatMenuButton", { menu_button: { type: "web_app", text: "Play", web_app: { url: env.SITE_URL || DEFAULT_SITE_URL } } });
+  return json({ ok: !!r.ok, webhook: hook, telegram: r.description, menu: !!menu.ok });
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     // a pasted token can carry spaces or line breaks
     env = { PZ: env.PZ, APP_URL: env.APP_URL, SITE_URL: env.SITE_URL, BOT_TOKEN: String(env.BOT_TOKEN || "").replace(/\s+/g, "") };
@@ -209,6 +361,8 @@ export default {
         case "/api/ref": return ref(body, env);
         case "/api/ref/claim": return refClaim(body, env);
         case "/api/invoice": return invoice(body, env);
+        case "/api/week": return week(url, env, ctx);
+        case "/api/hello": return hello(body, env);
         case "/tg": return webhook(req, env);
         case "/setup": return setup(url, env);
         case "/": return json({ ok: true, name: "PlayZone server" });
@@ -216,6 +370,16 @@ export default {
       return json({ ok: false, error: "not found" }, 404);
     } catch (e) {
       return json({ ok: false, error: "server error" }, 500);
+    }
+  },
+
+  // Cron (wrangler.toml): hourly in the evening for reminders; Monday morning settles last week
+  async scheduled(event, env, ctx) {
+    env = { PZ: env.PZ, APP_URL: env.APP_URL, SITE_URL: env.SITE_URL, BOT_TOKEN: String(env.BOT_TOKEN || "").replace(/\s+/g, "") };
+    if (new Date(event.scheduledTime).getUTCDay() === 1 && new Date(event.scheduledTime).getUTCHours() < 6) {
+      ctx.waitUntil(settleWeek(env, weekKey(event.scheduledTime - 7 * DAY)));
+    } else {
+      ctx.waitUntil(remind(env));
     }
   },
 };

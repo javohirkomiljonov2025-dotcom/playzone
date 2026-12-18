@@ -68,9 +68,44 @@
       return d.amount;
     },
 
+    // Daily quests: three small goals that reset every day, plus a bonus for finishing all of them
+    QUESTS: [
+      { id: "play", text: "Play 3 games", need: 3, reward: 150 },
+      { id: "variety", text: "Try 3 different games", need: 3, reward: 150 },
+      { id: "best", text: "Beat one of your best scores", need: 1, reward: 200 },
+    ],
+    QUEST_BONUS: 300,
+    questState(p) {
+      const q = p.q && p.q.day === today() ? p.q : { day: today(), play: 0, games: [], best: 0, claimed: [], bonus: false };
+      p.q = q; return q;
+    },
+    quests() {
+      const q = this.questState(load());
+      const prog = { play: q.play, variety: q.games.length, best: q.best };
+      const list = this.QUESTS.map((t) => ({ ...t, have: Math.min(prog[t.id], t.need), done: prog[t.id] >= t.need, claimed: q.claimed.includes(t.id) }));
+      return { list, allClaimed: list.every((t) => t.claimed), bonusClaimed: q.bonus, bonus: this.QUEST_BONUS };
+    },
+    claimQuest(id) {
+      const p = load(), q = this.questState(p);
+      const t = this.QUESTS.find((x) => x.id === id);
+      const have = { play: q.play, variety: q.games.length, best: q.best }[id];
+      if (!t || q.claimed.includes(id) || have < t.need) return 0;
+      q.claimed.push(id);
+      let got = t.reward;
+      if (!q.bonus && q.claimed.length === this.QUESTS.length) { q.bonus = true; got += this.QUEST_BONUS; }
+      p.coins = (p.coins || 0) + got;
+      save(p);
+      return got;
+    },
+
     // Called when a run ends. Returns what to celebrate.
-    finished(gameId, score, isBest) {
+    // beatBest: a previous best existed and this run beat it (counts for the daily quest)
+    finished(gameId, score, isBest, beatBest) {
       const p = load(), before = levelOf(p.xp);
+      const q = this.questState(p);
+      q.play++;
+      if (!q.games.includes(gameId)) q.games.push(gameId);
+      if (beatBest) q.best++;
       let gain = 10 + (score > 0 ? 5 : 0) + (isBest && score > 0 ? 15 : 0);
       if (p.lastDay !== today()) {
         p.streak = p.lastDay === today(-1) ? p.streak + 1 : 1;
