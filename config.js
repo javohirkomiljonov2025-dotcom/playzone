@@ -23,6 +23,7 @@ window.SITE_CONFIG = {
 
   // Coin packs sold for Telegram Stars (prices must match server/worker.js)
   starsPacks: [
+    { id: "coins_xs", stars: 10, coins: 1000, label: "Starter" },
     { id: "coins_s", stars: 25, coins: 3000, label: "Small pack" },
     { id: "coins_m", stars: 100, coins: 15000, label: "Big pack" },
     { id: "coins_l", stars: 250, coins: 45000, label: "Mega pack" },
@@ -42,7 +43,7 @@ window.SITE_CONFIG = {
     telegramProvider: "adsgram",
 
     // Show a full-screen ad after every N games
-    interstitialEvery: 3,
+    interstitialEvery: 2,
 
     // "Watch an ad to continue" button (rewarded ad)
     rewarded: true,

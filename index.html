@@ -75,6 +75,7 @@
   .daily .days span.got{background:#06d6a0;opacity:1;color:#06222e}
   .daily .days span.now{background:#ffd23f;color:#3a2600;opacity:1}
   .daily button{margin-left:auto;border:0;border-radius:14px;padding:11px 18px;font:800 15px system-ui;cursor:pointer;background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600}
+  .daily #claim2{background:linear-gradient(90deg,#06d6a0,#118ab2);color:#fff}
   .daily button:disabled{background:#ffffff1a;color:#fff;opacity:.7;cursor:default}
   .thumb.img{background-size:cover!important;background-position:center!important}
   .thumb.img:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#1b2045 0%,transparent 45%)}
@@ -91,7 +92,7 @@
   .row .grow{flex:1;min-width:150px}
   .btn{border:0;border-radius:12px;padding:10px 16px;font:800 14px system-ui;cursor:pointer;background:linear-gradient(90deg,#06d6a0,#118ab2);color:#fff;white-space:nowrap}
   .btn.gold{background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600}
-  .packs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .packs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
   .pack{background:#ffffff0d;border:1px solid #ffffff1a;border-radius:14px;padding:10px 6px;text-align:center;cursor:pointer;color:#fff;font:600 12px system-ui}
   .pack b{display:block;font-size:16px;margin:2px 0}
   .pack span{display:inline-block;margin-top:6px;background:linear-gradient(90deg,#ffd23f,#ff9f1c);color:#3a2600;border-radius:9px;padding:4px 10px;font-weight:900}
@@ -131,6 +132,7 @@
   <div class="ad" id="ad-top"></div>
 
   <div class="daily" id="daily"></div>
+  <div class="box" id="adcoins" style="display:none"></div>
   <div class="box" id="quests"></div>
   <div class="box tour" id="tourney" style="display:none"></div>
   <div class="box tgx" id="invite"></div>
@@ -236,8 +238,34 @@ function renderDaily() {
     <div><b>${d.available ? `Daily reward: ${d.amount} coins` : "Daily reward claimed!"}</b>
       <div style="opacity:.75;font-size:13px">${d.available ? `Day ${d.day} of 7 — come back every day for bigger rewards.` : `Come back tomorrow for ${d.next} coins.`}</div>
       <div class="days">${chips}</div></div>
-    <button id="claim"${d.available ? "" : " disabled"}>${d.available ? `Claim +${d.amount}` : "✔ Claimed"}</button>`;
-  document.getElementById("claim").onclick = () => { const got = PROFILE.claimDaily(); if (got) { renderDaily(); renderWallet(true); } };
+    ${!d.available && PROFILE.canDoubleDaily() && ADS.hasRewarded()
+      ? `<button id="claim2">🎬 Double it</button>`
+      : `<button id="claim"${d.available ? "" : " disabled"}>${d.available ? `Claim +${d.amount}` : "✔ Claimed"}</button>`}`;
+  const c = document.getElementById("claim");
+  if (c) c.onclick = () => { const got = PROFILE.claimDaily(); if (got) { renderDaily(); renderWallet(true); } };
+  const c2 = document.getElementById("claim2");
+  if (c2) c2.onclick = async () => {
+    c2.disabled = true;
+    if (await ADS.rewarded()) { const got = PROFILE.doubleDaily(); if (got) renderWallet(true); }
+    renderDaily();
+  };
+}
+
+// Free coins for a short rewarded ad (Telegram, a few times a day)
+function renderAdCoins() {
+  const el = document.getElementById("adcoins");
+  if (!ADS.hasRewarded()) { el.style.display = "none"; return; }
+  const a = PROFILE.adCoins();
+  el.style.display = "";
+  el.innerHTML = `<div class="row"><div style="font-size:30px">🎬</div>
+    <div class="grow"><h3>Free coins</h3><p>${a.left ? `Watch a short ad and get +${a.amount} coins · ${a.left} left today` : "That's all for today — come back tomorrow!"}</p></div>
+    <button class="btn gold" id="adc-btn"${a.left ? "" : " disabled"}>${a.left ? `▶ +${a.amount}` : "✔"}</button></div>`;
+  const b = document.getElementById("adc-btn");
+  b.onclick = async () => {
+    b.disabled = true;
+    if (await ADS.rewarded()) { if (PROFILE.claimAdCoins()) renderWallet(true); }
+    renderAdCoins();
+  };
 }
 function renderWallet(pop) {
   const w = document.getElementById("wallet");
@@ -260,8 +288,8 @@ document.getElementById("quests").onclick = e => {
   if (got) { renderQuests(); renderWallet(true); }
 };
 
-renderDaily(); renderWallet(); renderQuests();
-addEventListener("pageshow", () => { renderWallet(); renderDaily(); renderQuests(); loadTourney(); });
+renderDaily(); renderWallet(); renderQuests(); renderAdCoins();
+addEventListener("pageshow", () => { renderWallet(); renderDaily(); renderQuests(); renderAdCoins(); loadTourney(); });
 
 // Inside Telegram: hide the "open bot" promo and use Telegram theme behaviour
 const TG = window.Telegram && Telegram.WebApp && Telegram.WebApp.initData ? Telegram.WebApp : null;

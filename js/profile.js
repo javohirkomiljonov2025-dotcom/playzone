@@ -68,6 +68,28 @@
       return d.amount;
     },
 
+    // "Watch an ad for coins": a few rewarded ads a day on the home page
+    AD_COINS: 100, AD_LIMIT: 10,
+    adCoins() {
+      const p = load(), n = p.adDay === today() ? p.adN || 0 : 0;
+      return { left: Math.max(0, this.AD_LIMIT - n), amount: this.AD_COINS };
+    },
+    claimAdCoins() {
+      const p = load();
+      if (p.adDay !== today()) { p.adDay = today(); p.adN = 0; }
+      if (p.adN >= this.AD_LIMIT) return 0;
+      p.adN++; p.coins = (p.coins || 0) + this.AD_COINS; save(p);
+      return this.AD_COINS;
+    },
+    // Daily reward doubled by a rewarded ad (once a day, after claiming)
+    canDoubleDaily() { const p = load(); return p.dailyDay === today() && p.dailyDoubled !== today(); },
+    doubleDaily() {
+      if (!this.canDoubleDaily()) return 0;
+      const p = load(), idx = Math.max(0, ((p.dailyChain || 1) - 1) % 7), got = this.DAILY[idx];
+      p.dailyDoubled = today(); p.coins = (p.coins || 0) + got; save(p);
+      return got;
+    },
+
     // Daily quests: three small goals that reset every day, plus a bonus for finishing all of them
     QUESTS: [
       { id: "play", text: "Play 3 games", need: 3, reward: 150 },

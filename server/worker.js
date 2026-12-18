@@ -16,6 +16,7 @@
 
 // Must match starsPacks in config.js
 const PACKS = {
+  coins_xs: { stars: 10, coins: 1000, title: "Starter coin pack" },
   coins_s: { stars: 25, coins: 3000, title: "Small coin pack" },
   coins_m: { stars: 100, coins: 15000, title: "Big coin pack" },
   coins_l: { stars: 250, coins: 45000, title: "Mega coin pack" },
