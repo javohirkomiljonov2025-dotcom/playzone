@@ -10,9 +10,9 @@
 <meta property="og:description" content="Play free mini games instantly. No downloads, no sign-up.">
 <meta name="theme-color" content="#0f1226">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="config.js?v=20261218b"></script>
-<script src="js/ads.js?v=20261218b"></script>
-<script src="js/profile.js?v=20261218b"></script>
+<script src="config.js?v=20261218c"></script>
+<script src="js/ads.js?v=20261218c"></script>
+<script src="js/profile.js?v=20261218c"></script>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#0f1226;color:#fff;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
@@ -259,11 +259,20 @@ function renderAdCoins() {
   el.style.display = "";
   el.innerHTML = `<div class="row"><div style="font-size:30px">🎬</div>
     <div class="grow"><h3>Free coins</h3><p>${a.left ? `Watch a short ad and get +${a.amount} coins · ${a.left} left today` : "That's all for today — come back tomorrow!"}</p></div>
-    <button class="btn gold" id="adc-btn"${a.left ? "" : " disabled"}>${a.left ? `▶ +${a.amount}` : "✔"}</button></div>`;
+    <button class="btn gold" id="adc-btn"${a.left ? "" : " disabled"}>${a.left ? `▶ +${a.amount}` : "✔"}</button></div>${ADS.hasPopup() ? (() => { const q = PROFILE.popCoins(); return `
+    <div class="row" style="margin-top:10px"><div style="font-size:30px">🎁</div>
+    <div class="grow"><h3>Sponsor bonus</h3><p>${q.left ? `Open a sponsor page and get +${q.amount} coins · ${q.left} left today` : "Done for today!"}</p></div>
+    <button class="btn" id="pop-btn"${q.left ? "" : " disabled"}>${q.left ? `🎁 +${q.amount}` : "✔"}</button></div>`; })() : ""}`;
   const b = document.getElementById("adc-btn");
   b.onclick = async () => {
     b.disabled = true;
     if (await ADS.rewarded()) { if (PROFILE.claimAdCoins()) renderWallet(true); }
+    renderAdCoins();
+  };
+  const pb = document.getElementById("pop-btn");
+  if (pb) pb.onclick = async () => {
+    pb.disabled = true;
+    if (await ADS.popup()) { if (PROFILE.claimPopCoins()) renderWallet(true); }
     renderAdCoins();
   };
 }
@@ -289,6 +298,7 @@ document.getElementById("quests").onclick = e => {
 };
 
 renderDaily(); renderWallet(); renderQuests(); renderAdCoins();
+if (window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) setTimeout(() => ADS.inApp(), 20000);
 addEventListener("pageshow", () => { renderWallet(); renderDaily(); renderQuests(); renderAdCoins(); loadTourney(); });
 
 // Inside Telegram: hide the "open bot" promo and use Telegram theme behaviour

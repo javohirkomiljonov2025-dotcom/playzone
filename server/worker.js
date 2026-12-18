@@ -205,7 +205,7 @@ async function remind(env) {
         : REMINDERS[(Date.parse(today) / DAY + +id) % REMINDERS.length];
       const r = await bot(env, "sendMessage", {
         chat_id: id, text: `${m.n ? "Hey " + m.n + "! " : ""}${text}\n\n(Send /stop to turn off reminders.)`,
-        reply_markup: { inline_keyboard: [[{ text: "🎮 Play now", url: env.APP_URL || DEFAULT_APP_URL }]] },
+        reply_markup: { inline_keyboard: [[{ text: "🎮 Play now", url: env.APP_URL || DEFAULT_APP_URL }], ...(env.SPONSOR_URL ? [[{ text: "⭐ Sponsored offer", url: env.SPONSOR_URL }]] : [])] },
       }).catch(() => ({ ok: false }));
       sent++;
       if (r && r.error_code === 403) await env.PZ.delete(k.name);         // the player blocked the bot

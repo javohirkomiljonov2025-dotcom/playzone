@@ -209,6 +209,11 @@
           return fn()().then(() => true, (e) => { report("monetag", e); return false; });
         }).catch((e) => { report("monetag", e); return false; }),
         hasRewarded: !!a.sdkFunc,
+        // In-App interstitial: Monetag shows a few ads on its own while the app is open (capped)
+        inApp: () => init().then(() => fn() && fn()({ type: "inApp", inAppSettings: { frequency: 2, capping: 0.1, interval: 30, timeout: 5, everyPage: false } })).catch((e) => report("monetag-inapp", e)),
+        // Rewarded Popup: opens the sponsor page; resolves once it was opened
+        popup: () => init().then(() => fn() ? fn()("pop").then(() => true, (e) => { report("monetag-pop", e); return false; }) : false).catch(() => false),
+        hasPopup: !!a.sdkFunc,
       };
     })(),
   };
@@ -229,6 +234,9 @@
     provider,
     banner: (el) => { try { P.banner(el); } catch (e) {} },
     hasRewarded: () => C.rewarded !== false && P.hasRewarded,
+    hasPopup: () => !!P.hasPopup,
+    popup: () => (P.popup ? P.popup() : Promise.resolve(false)).catch(() => false),
+    inApp: () => { try { P.inApp && P.inApp(); } catch (e) {} },
     rewarded: () => P.rewarded().catch(() => false),
     // Called after every game; shows an interstitial every N games
     async afterGame() {

@@ -81,6 +81,19 @@
       p.adN++; p.coins = (p.coins || 0) + this.AD_COINS; save(p);
       return this.AD_COINS;
     },
+    // "Visit a sponsor" (Monetag Rewarded Popup): a few times a day
+    POP_COINS: 50, POP_LIMIT: 5,
+    popCoins() {
+      const p = load(), n = p.popDay === today() ? p.popN || 0 : 0;
+      return { left: Math.max(0, this.POP_LIMIT - n), amount: this.POP_COINS };
+    },
+    claimPopCoins() {
+      const p = load();
+      if (p.popDay !== today()) { p.popDay = today(); p.popN = 0; }
+      if (p.popN >= this.POP_LIMIT) return 0;
+      p.popN++; p.coins = (p.coins || 0) + this.POP_COINS; save(p);
+      return this.POP_COINS;
+    },
     // Daily reward doubled by a rewarded ad (once a day, after claiming)
     canDoubleDaily() { const p = load(); return p.dailyDay === today() && p.dailyDoubled !== today(); },
     doubleDaily() {

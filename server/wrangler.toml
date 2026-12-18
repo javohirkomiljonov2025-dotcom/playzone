@@ -9,6 +9,7 @@ crons = ["0 13-17 * * *", "5 0 * * 1"]
 [vars]
 APP_URL = "https://t.me/Daily_GamesBot/play"
 SITE_URL = "https://javohirkomiljonov2025-dotcom.github.io/playzone/"
+SPONSOR_URL = "https://uplcm.com/4/12520584"
 
 # KV storage for leaderboards and invites (id is filled in after "wrangler kv namespace create PZ")
 [[kv_namespaces]]
