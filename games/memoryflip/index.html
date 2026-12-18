@@ -42,9 +42,9 @@ const LEVELS = [6, 8, 10, 12, 15];               // pairs per level (then stays 
 let score, level, timeLeft, timeMax, open, lock, matched, pairs, combo, alive = false, timer, lastTick;
 let peeking = false, dealId = 0;   // timer is paused while cards are shown / between levels
 
-const $ = id => document.getElementById(id);
+const $id = id => document.getElementById(id);
 
-function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 900); }
+function toast(t) { const el = $id("toast"); el.textContent = t; el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 900); }
 
 function layout() {
   const n = pairs * 2;
@@ -52,7 +52,7 @@ function layout() {
   const rows = Math.ceil(n / cols);
   const bw = innerWidth - 24, bh = innerHeight - 100;
   const size = Math.floor(Math.min((bw - (cols - 1) * 10) / cols, (bh - (rows - 1) * 10) / rows, 110));
-  const g = $("grid");
+  const g = $id("grid");
   g.style.gridTemplateColumns = `repeat(${cols}, ${size}px)`;
   g.style.gridAutoRows = size + "px";
   g.style.fontSize = Math.floor(size * .5) + "px";
@@ -62,11 +62,11 @@ function deal() {
   pairs = LEVELS[Math.min(level - 1, LEVELS.length - 1)];
   const pool = EMOJI.slice().sort(() => Math.random() - .5).slice(0, pairs);
   const deck = [...pool, ...pool].sort(() => Math.random() - .5);
-  $("grid").innerHTML = deck.map((e, i) => `<div class="card" data-e="${e}" data-i="${i}"><div class="in"><div class="f"></div><div class="b">${e}</div></div></div>`).join("");
+  $id("grid").innerHTML = deck.map((e, i) => `<div class="card" data-e="${e}" data-i="${i}"><div class="in"><div class="f"></div><div class="b">${e}</div></div></div>`).join("");
   layout();
   open = []; lock = false; matched = 0;
   timeMax = timeLeft = Math.round(pairs * 4.2 + 6 - Math.min(level, 6));
-  $("lvl").textContent = "Level " + level;
+  $id("lvl").textContent = "Level " + level;
   // quick peek at the start of each level
   lock = peeking = true;
   const id = ++dealId;
@@ -80,10 +80,10 @@ function deal() {
 }
 
 function hud() {
-  $("sc").textContent = score;
-  $("tm").textContent = Math.ceil(timeLeft);
-  $("fill").style.width = Math.max(0, timeLeft / timeMax * 100) + "%";
-  $("fill").classList.toggle("low", timeLeft < 6);
+  $id("sc").textContent = score;
+  $id("tm").textContent = Math.ceil(timeLeft);
+  $id("fill").style.width = Math.max(0, timeLeft / timeMax * 100) + "%";
+  $id("fill").classList.toggle("low", timeLeft < 6);
 }
 
 function flip(card) {
@@ -139,7 +139,7 @@ function end() {
   }, 900);
 }
 
-$("grid").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) flip(c); });
+$id("grid").addEventListener("click", e => { const c = e.target.closest(".card"); if (c) flip(c); });
 addEventListener("resize", () => pairs && layout());
 addEventListener("load", () => {
   score = 0; level = 1; deal(); lock = true;

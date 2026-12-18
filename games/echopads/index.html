@@ -40,36 +40,36 @@ const PADS = [
   { col: "#9b5de5", f: 659.3 }, { col: "#ff8c42", f: 784.0 },
 ];
 let seq, pos, score, alive = false, playing = false, count = 4, timers = [];
-const $ = id => document.getElementById(id);
+const $id = id => document.getElementById(id);
 const wait = ms => new Promise(r => timers.push(setTimeout(r, ms)));
 
 function build(n) {
   count = n;
-  $("pads").className = n === 6 ? "six" : "";
-  $("pads").innerHTML = PADS.slice(0, n).map((p, i) => `<button class="pad" data-i="${i}" style="background:${p.col};color:${p.col}"></button>`).join("");
+  $id("pads").className = n === 6 ? "six" : "";
+  $id("pads").innerHTML = PADS.slice(0, n).map((p, i) => `<button class="pad" data-i="${i}" style="background:${p.col};color:${p.col}"></button>`).join("");
 }
 
 function flash(i, ms) {
-  const el = $("pads").children[i]; if (!el) return;
+  const el = $id("pads").children[i]; if (!el) return;
   el.classList.add("on"); GB.tone(PADS[i].f, ms / 1000 + .1);
   timers.push(setTimeout(() => el.classList.remove("on"), ms));
 }
 
-function dots() { $("dots").innerHTML = seq.map((_, i) => `<i class="${i < pos ? "ok" : ""}"></i>`).join(""); }
+function dots() { $id("dots").innerHTML = seq.map((_, i) => `<i class="${i < pos ? "ok" : ""}"></i>`).join(""); }
 
 async function playSeq() {
   playing = true; pos = 0; dots();
-  $("msg").textContent = "Watch…"; $("sub").textContent = `Round ${seq.length}`;
+  $id("msg").textContent = "Watch…"; $id("sub").textContent = `Round ${seq.length}`;
   const speed = Math.max(240, 560 - seq.length * 22);
   await wait(650);
   for (const i of seq) { if (!alive) return; flash(i, speed * .75); await wait(speed); }
   playing = false;
-  $("msg").textContent = "Your turn!";
+  $id("msg").textContent = "Your turn!";
 }
 
 function nextRound() {
   if (seq.length + 1 >= 8 && count === 4) {
-    build(6); $("sub").textContent = "Two new pads!";
+    build(6); $id("sub").textContent = "Two new pads!";
   }
   seq.push(Math.random() * count | 0);
   playSeq();
@@ -82,27 +82,27 @@ function press(i) {
     pos++; dots();
     if (pos === seq.length) {
       score = seq.length; hud();
-      $("msg").textContent = ["Nice!", "Great!", "Perfect!", "Amazing!"][Math.random() * 4 | 0];
+      $id("msg").textContent = ["Nice!", "Great!", "Perfect!", "Amazing!"][Math.random() * 4 | 0];
       GB.vibrate(15); playing = true;
       timers.push(setTimeout(() => { GB.sfx("good"); nextRound(); }, 450));
     }
   } else {
     alive = false; GB.sfx("bad"); GB.vibrate(90);
-    $("msg").textContent = "Wrong pad!";
-    const el = $("pads").children[seq[pos]]; if (el) { el.classList.add("on"); timers.push(setTimeout(() => el.classList.remove("on"), 700)); }
+    $id("msg").textContent = "Wrong pad!";
+    const el = $id("pads").children[seq[pos]]; if (el) { el.classList.add("on"); timers.push(setTimeout(() => el.classList.remove("on"), 700)); }
     setTimeout(() => GB.gameOver(score, { restart: start, revive }), 900);
   }
 }
 
-function hud() { $("sc").textContent = score; $("bs").textContent = Math.max(GB.best(), score); }
+function hud() { $id("sc").textContent = score; $id("bs").textContent = Math.max(GB.best(), score); }
 function clear() { timers.forEach(clearTimeout); timers = []; }
 function start() { clear(); build(4); seq = []; score = 0; alive = true; hud(); nextRound(); }
 function revive() { clear(); alive = true; playSeq(); }    // replay the same pattern
 
-$("pads").addEventListener("pointerdown", e => { const p = e.target.closest(".pad"); if (p) { e.preventDefault(); press(+p.dataset.i); } });
+$id("pads").addEventListener("pointerdown", e => { const p = e.target.closest(".pad"); if (p) { e.preventDefault(); press(+p.dataset.i); } });
 addEventListener("keydown", e => { const i = "1234qw".indexOf(e.key); if (i >= 0 && i < count) press(i); });
 addEventListener("load", () => {
-  build(4); seq = []; score = 0; hud(); $("msg").textContent = "";
+  build(4); seq = []; score = 0; hud(); $id("msg").textContent = "";
   GB.intro({ id: "echopads", title: "🎵 Echo Pads", hint: "Watch and listen to the pattern, then tap the pads in the same order. One more note every round!", play: start });
 });
 </script>
