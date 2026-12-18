@@ -40,7 +40,7 @@ window.SITE_CONFIG = {
 
     // Use a different network when opened inside Telegram (empty = same as above).
     // Example: "adsense" for the website, "adsgram" inside Telegram.
-    telegramProvider: "adsgram",
+    telegramProvider: "monetag",
 
     // Show a full-screen ad after every N games
     interstitialEvery: 2,
@@ -67,8 +67,8 @@ window.SITE_CONFIG = {
     monetag: {
       // Vignette banner zone for the website (not used inside Telegram)
       vignetteZone: "12514299",
-      zoneId: "",              // Monetag zone ID (number)
-      sdkFunc: "",             // e.g. "show_1234567"
+      zoneId: "12520521",      // Monetag Telegram Mini App zone ID
+      sdkFunc: "show_12520521",
     },
   },
 };

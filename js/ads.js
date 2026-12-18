@@ -194,7 +194,7 @@
       const fn = () => window[a.sdkFunc];
       return {
         banner() {},
-        interstitial: () => init().then(() => fn() ? fn()({ type: "inApp", inAppSettings: { frequency: 1, capping: 0.1, interval: 30, timeout: 5, everyPage: false } }) : null).catch(() => {}),
+        interstitial: () => init().then(() => fn() ? fn()().catch(() => {}) : null).catch(() => {}),
         rewarded: () => init().then(() => fn() ? fn()().then(() => true) : false).catch(() => false),
         hasRewarded: !!a.sdkFunc,
       };
