@@ -364,6 +364,7 @@ export default {
         case "/api/invoice": return invoice(body, env);
         case "/api/week": return week(url, env, ctx);
         case "/api/hello": return hello(body, env);
+        case "/api/log": console.log("client", JSON.stringify(body).slice(0, 500)); return json({ ok: true });
         case "/tg": return webhook(req, env);
         case "/setup": return setup(url, env);
         case "/": return json({ ok: true, name: "PlayZone server" });

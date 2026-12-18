@@ -23,6 +23,15 @@
     }
   }
 
+  // Send ad errors to the server log, so problems inside Telegram can be seen
+  function report(where, e) {
+    try {
+      const msg = e && (e.message || e.error || (typeof e === "string" ? e : JSON.stringify(e)));
+      fetch((window.SITE_CONFIG || {}).apiBase + "/api/log", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ where, msg: String(msg).slice(0, 300), plat: (window.Telegram && Telegram.WebApp && Telegram.WebApp.platform) || "web" }) }).catch(() => {});
+    } catch (x) {}
+  }
+
   function loadScript(src, attrs = {}) {
     return new Promise((ok, fail) => {
       const s = document.createElement("script");
@@ -194,8 +203,11 @@
       const fn = () => window[a.sdkFunc];
       return {
         banner() {},
-        interstitial: () => init().then(() => fn() ? fn()().catch(() => {}) : null).catch(() => {}),
-        rewarded: () => init().then(() => fn() ? fn()().then(() => true) : false).catch(() => false),
+        interstitial: () => init().then(() => fn() ? fn()().catch((e) => report("monetag-int", e)) : report("monetag-int", "no sdk function")).catch(() => {}),
+        rewarded: () => init().then(() => {
+          if (!fn()) { report("monetag", "no sdk function"); return false; }
+          return fn()().then(() => true, (e) => { report("monetag", e); return false; });
+        }).catch((e) => { report("monetag", e); return false; }),
         hasRewarded: !!a.sdkFunc,
       };
     })(),
